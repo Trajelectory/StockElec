@@ -1,2 +1,53 @@
-# Auto detect text files and perform LF normalization
+# Fins de ligne normalisées en LF dans le dépôt, converties à l'extraction selon le système.
 * text=auto
+
+# Code et textes : toujours LF (évite les différences « fichier entier modifié » entre Windows et Linux)
+*.py      text eol=lf
+*.js      text eol=lf
+*.css     text eol=lf
+*.html    text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.txt     text eol=lf
+*.svg     text eol=lf
+*.csv     text eol=lf
+*.cfg     text eol=lf
+*.toml    text eol=lf
+*.yml     text eol=lf
+.gitignore      text eol=lf
+.gitattributes  text eol=lf
+.env.example    text eol=lf
+
+# Scripts Windows : CRLF
+*.bat     text eol=crlf
+*.cmd     text eol=crlf
+*.ps1     text eol=crlf
+
+# Fichiers KiCad (S-expressions) : texte
+*.kicad_sch   text eol=lf
+*.kicad_pcb   text eol=lf
+*.kicad_sym   text eol=lf
+*.kicad_mod   text eol=lf
+*.kicad_pro   text eol=lf
+
+# Binaires : jamais de conversion ni de diff texte
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.webp    binary
+*.ico     binary
+*.pdf     binary
+*.zip     binary
+*.db      binary
+*.sqlite  binary
+*.woff    binary
+*.woff2   binary
+*.ttf     binary
+*.step    binary
+*.stp     binary
+*.wrl     binary
+*.stl     binary
+
+# Bibliothèques tierces : exclues des statistiques de langage de GitHub et repliées dans les diffs
+app/static/js/vendor/**  linguist-vendored -diff
