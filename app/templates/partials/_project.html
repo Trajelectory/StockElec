@@ -1,0 +1,16 @@
+{# Morceaux de carte projet partagés : liste des projets et page d'accueil. #}
+
+{# Barre de stock d'une BOM : prêtes / insuffisantes / absentes. #}
+{% macro meter(m) -%}
+  {%- set tot = m.lines or 1 -%}
+  <span class="pjl-meter" title="{{ m.ok }} prêtes · {{ m.low }} insuffisantes · {{ m.absent }} absentes ou non reliées">
+    <i class="is-ok" style="width: {{ 100 * m.ok / tot }}%"></i><i class="is-low" style="width: {{ 100 * m.low / tot }}%"></i><i class="is-bad" style="width: {{ 100 * m.absent / tot }}%"></i>
+  </span>
+{%- endmacro %}
+
+{# Photo de couverture, sinon une petite carte dessinée (teinte propre au projet). #}
+{% macro cover(r) -%}
+  {%- set p = r.p -%}
+  {% if r.cover %}<img src="{{ url_for('projects.cover', project_id=p['id']) }}" alt="" loading="lazy">
+  {% else %}<span class="pjl-pcb" style="--h: {{ (p['id'] * 47) % 360 }}"><i></i><i></i><i></i><i></i></span>{% endif %}
+{%- endmacro %}

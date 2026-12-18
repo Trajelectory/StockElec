@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}Modèles de simulation · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+<div class="sm" data-sim data-base="{{ url_for('sim.index') }}">
+
+  <div class="sm-head">
+    <div>
+      <h1 class="sm-title">Modèles de simulation</h1>
+      <span class="sm-sub">Modèles SPICE générés depuis les paramètres fournisseur, écrits dans tes symboles KiCad (champs <span class="mono">Sim.*</span>). Rien n'est modifié avant que tu cliques sur <b>Écrire</b>.</span>
+    </div>
+    <div class="sm-head__acts">
+      <span class="sm-pill sm-pill--{{ 'ok' if ngspice else 'warn' }}" data-ng-pill title="{{ ngspice or 'Installe ngspice (ngspice_con.exe) pour vérifier les modèles' }}">{{ '✓ ngspice' if ngspice else 'ngspice absent' }}</span>
+      <button type="button" class="btn btn--ghost" data-ng-toggle><svg class="icon"><use href="#i-settings"/></svg> ngspice</button>
+      <a class="btn btn--ghost" href="{{ url_for('settings.index') }}#kicad"><svg class="icon"><use href="#i-arrow-left"/></svg> Réglages KiCad</a>
+    </div>
+  </div>
+
+  <div class="sm-card sm-ng" data-ng-box hidden>
+    <label class="sm-f">Chemin de <span class="mono">ngspice_con.exe</span>
+      <input class="mono" data-ng-path value="{{ ngspice_setting }}" placeholder="{{ ngspice or 'C:\\Spice64\\bin\\ngspice_con.exe' }}"></label>
+    <button type="button" class="btn btn--sm" data-ng-save>Enregistrer</button>
+    <span class="sm-muted" data-ng-msg>Vide = recherche automatique (PATH, C:\Spice64). KiCad n'embarque que la DLL de ngspice : télécharge la version console sur ngspice.sourceforge.io. Sans ngspice, les modèles sont générés mais pas vérifiés.</span>
+  </div>
+
+  <div class="sm-tiles">
+    {% for code in ['ready', 'outdated', 'pins', 'missing', 'written', 'nosymbol', 'native', 'unsupported', 'skip', 'error'] %}
+    {% set lbl, tone = statuses[code] %}
+    {% if counts[code] or code in ('ready', 'pins', 'missing', 'written') %}
+    <button type="button" class="sm-tile sm-tile--{{ tone }}" data-filter-status="{{ code }}" aria-pressed="false">
+      <b>{{ counts[code] }}</b><span>{{ lbl }}</span>
+    </button>
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="sm-card sm-card--flush">
+    <div class="sm-bar">
+      <input class="sm-search" type="search" placeholder="Rechercher (réf, MPN, catégorie)…" data-search aria-label="Rechercher">
+      <select class="sm-select" data-filter-family aria-label="Famille">
+        <option value="">Toutes les familles</option>
+        {% for k, lbl in families.items() %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}
+      </select>
+      <label class="sm-check"><input type="checkbox" data-hide-off checked> Masquer natifs / non gérés</label>
+      <span class="sm-muted sm-bar__count" data-visible-count></span>
+    </div>
+    <table class="sm-table">
+      <thead><tr>
+        <th class="sm-col-chk"><input type="checkbox" data-check-all aria-label="Tout sélectionner"></th>
+        <th>Composant</th><th>Famille</th><th>Paramètres</th><th>Brochage</th><th>Statut</th><th></th>
+      </tr></thead>
+      <tbody data-rows>
+      {% for it in items %}
+        {% include 'sim/_row.html' %}
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="sm-empty" data-empty hidden>Aucun composant pour ce filtre.</p>
+  </div>
+
+  <div class="sm-actionbar" data-actionbar hidden>
+    <span><b data-sel-count>0</b> sélectionné(s)</span>
+    <button type="button" class="btn btn--ghost btn--sm" data-act-check {{ 'disabled' if not ngspice }}><svg class="icon"><use href="#i-check-circle"/></svg> Vérifier</button>
+    <button type="button" class="btn btn--ghost btn--sm" data-act-remove><svg class="icon"><use href="#i-trash"/></svg> Retirer les champs</button>
+    <button type="button" class="btn btn--sm" data-act-write><svg class="icon"><use href="#i-save"/></svg> Écrire dans les symboles</button>
+    <span class="sm-muted" data-act-msg></span>
+  </div>
+
+  {# Panneau de détail #}
+  <aside class="sm-drawer" data-drawer hidden aria-label="Détail du modèle">
+    <div class="sm-drawer__head">
+      <div><b data-d-title>—</b><span class="sm-muted" data-d-sub></span></div>
+      <button type="button" class="btn btn--ghost btn--sm" data-d-close aria-label="Fermer"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sm-drawer__body" data-d-body></div>
+  </aside>
+</div>
+{% endblock %}

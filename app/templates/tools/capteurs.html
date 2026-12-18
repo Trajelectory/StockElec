@@ -1,0 +1,87 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% import 'tools/_schema.html' as sc %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    <b class="fc-card-title">Thermistance NTC en pont diviseur</b>
+    <div class="tl-fields tl-fields--3">
+      {{ field('r25', 'NTC à 25 °C', '10k', 'Ω') }}
+      {{ field('b', 'Coefficient B', '3950', 'K', 'B25/50 ou B25/85 dans la datasheet de ta NTC') }}
+      {{ field('rf', 'Résistance fixe (en haut)', '10k', 'Ω', 'souvent égale à la NTC à 25 °C') }}
+    </div>
+    <div class="tl-fields tl-fields--3">
+      {{ field('vcc', 'Alimentation du pont', '3,3', 'V') }}
+      {{ field('t', 'Température', '25', '°C') }}
+      {{ field('bits', 'Résolution de l\'ADC', '12', 'bits') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('r', 'Résistance de la NTC', 'tl-res--accent') }}
+      {{ res('v', 'Tension à l\'ADC') }}
+      {{ res('code', 'Valeur lue') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <span class="tl-formula">R(T) = R25 × e<sup>B × (1/T − 1/298,15)</sup></span>
+    <span class="tl-formula">Vadc = Vcc × R(T) / (R(T) + Rfixe)</span>
+    <span class="tl-muted">T en kelvins (°C + 273,15). C'est l'équation « B » donnée par les fabricants de NTC : précise sur la plage où B a été mesuré, approximative au-delà. La valeur lue suppose que l'ADC prend la même tension Vcc comme référence.</span>
+  </div>
+</div>
+<div class="tl-card tl-card--flush">
+  <div class="tl-card__head"><b>Table de conversion</b><span class="tl-muted">pour ta NTC et ta résistance fixe : de quoi écrire la conversion dans ton programme</span></div>
+  <div class="tl-row tl-row--trace tl-row--head"><span>Température</span><span>NTC</span><span>Tension</span><span>Valeur lue</span></div>
+  <div data-ntc-table></div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Le pont diviseur, partout</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Thermistance NTC en bas : quand il fait chaud, sa résistance baisse et la tension à l\'ADC aussi', 240, 160) %}
+        {{ sc.rail(80, 22, '3,3 V') }}{{ sc.res(80, 22, 90) }}{{ sc.lbl(94, 46, '10 kΩ', 'small') }}
+        {{ sc.wire('M80 62V80M80 80H170') }}{{ sc.node(80, 80) }}{{ sc.pin(173, 80) }}{{ sc.lbl(182, 84, 'ADC', 'accent') }}
+        {{ sc.ntc(80, 80, 90) }}{{ sc.gnd(80, 120) }}{{ sc.lbl(98, 104, 'NTC', 'small') }}
+        {{ sc.node(130, 80) }}{{ sc.cap(130, 80, 90) }}{{ sc.gnd(130, 120) }}{{ sc.lbl(142, 104, '100 nF', 'small') }}
+      {% endcall %}
+      {% call sc.fig('Résistance d\'une NTC 10 kΩ, B = 3950 : environ 34 kΩ à 0 °C, 10 kΩ à 25 °C, 1,5 kΩ à 75 °C (échelle logarithmique)', 360, 170) %}
+        <path class="tl-svg__axis" d="M50 18V140H334"/>
+        <path class="tl-svg__dash" d="M50 25H334M50 75H334M50 125H334M108.3 18V140"/>
+        {{ sc.lbl(44, 29, '100k', 'small', 'end') }}{{ sc.lbl(44, 79, '10k', 'small', 'end') }}{{ sc.lbl(44, 129, '1k', 'small', 'end') }}
+        {% for t in (-20, 0, 25, 50, 75, 100) %}{{ sc.lbl(50 + (t + 20) * 280 / 120, 156, t ~ '°', 'small', 'middle') }}{% endfor %}
+        <path class="tl-svg__wave" d="M50.0 23.9L61.7 30.4L73.3 36.7L85.0 42.8L96.7 48.7L108.3 54.3L120.0 59.8L131.7 65.0L143.3 70.1L155.0 75.0L166.7 79.7L178.3 84.3L190.0 88.8L201.7 93.1L213.3 97.3L225.0 101.3L236.7 105.2L248.3 109.0L260.0 112.7L271.7 116.3L283.3 119.8L295.0 123.2L306.7 126.5L318.3 129.7L330.0 132.8"/>
+        {{ sc.node(155, 75) }}{{ sc.lbl(162, 70, '10 kΩ à 25 °C', 'accent') }}
+      {% endcall %}
+      {% call sc.fig('Potentiomètre : ses deux bouts sur l\'alimentation et la masse, le curseur va à l\'ADC. La position donne directement la tension', 240, 160) %}
+        {{ sc.rail(80, 30, '3,3 V') }}{{ sc.pot(80, 50, 90) }}{{ sc.wire('M80 30V50M80 90V110') }}{{ sc.gnd(80, 110) }}
+        {{ sc.wire('M96 70H170') }}{{ sc.pin(173, 70) }}{{ sc.lbl(182, 74, 'ADC', 'accent') }}{{ sc.lbl(66, 74, '10 kΩ', 'small', 'end') }}
+      {% endcall %}
+      {% call sc.fig('Photorésistance en haut : plus il y a de lumière, plus sa résistance baisse et plus la tension monte', 240, 160) %}
+        {{ sc.rail(80, 22, '3,3 V') }}{{ sc.ldr(80, 22, 90) }}{{ sc.lbl(98, 46, 'LDR', 'small') }}
+        {{ sc.wire('M80 62V80M80 80H170') }}{{ sc.node(80, 80) }}{{ sc.pin(173, 80) }}{{ sc.lbl(182, 84, 'ADC', 'accent') }}
+        {{ sc.res(80, 80, 90) }}{{ sc.gnd(80, 120) }}{{ sc.lbl(94, 104, '10 kΩ', 'small') }}
+      {% endcall %}
+      {% call sc.fig('Bouton avec la résistance de tirage interne du micro : on lit 1 au repos, 0 quand on appuie. Aucun composant en plus', 260, 160) %}
+        <rect x="20" y="16" width="120" height="128" rx="6" class="tl-svg__zone"/>{{ sc.lbl(28, 138, 'dans le micro', 'small') }}
+        {{ sc.rail(90, 56, '3,3 V') }}{{ sc.res(90, 56, 90) }}{{ sc.lbl(78, 80, 'tirage', 'small', 'end') }}
+        {{ sc.wire('M90 96V110H166') }}{{ sc.node(90, 110) }}{{ sc.pin(140, 110) }}{{ sc.lbl(150, 98, 'GPIO', 'accent') }}
+        {{ sc.button(170, 110, 90) }}{{ sc.wire('M166 110H170') }}{{ sc.gnd(170, 150) }}
+      {% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'La NTC chauffe toute seule') %}Le courant qui la traverse la réchauffe et fausse la mesure. Des résistances de 10 kΩ ou plus gardent ce courant faible ; pour aller plus loin, n'alimente le pont qu'au moment de mesurer (une broche du micro comme alimentation).{% endcall %}
+      {% call note('piege', 'Référence de l\'ADC différente de l\'alimentation du pont') %}La valeur lue ne dépend pas de Vcc si le pont et la référence de l'ADC partent de la même tension. Si l'ADC a sa propre référence (1,1 V, 2,5 V…), la moindre variation de Vcc se voit dans la mesure.{% endcall %}
+      {% call note('astuce', 'Un 100 nF au pied de l\'entrée ADC') %}Il stabilise la tension pendant l'échantillonnage, surtout avec des résistances élevées ou des fils longs vers le capteur.{% endcall %}
+      {% call note('info', 'Les rebonds du bouton') %}Un contact rebondit quelques millisecondes : le programme peut voir plusieurs appuis. L'anti-rebond est expliqué dans la fiche Bus et niveaux logiques.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Équation B des thermistances NTC et pont diviseur : formules standard ; B, R25 et leur plage de validité sont dans la datasheet de ta NTC', ''),
+  ]) }}
+</div>
+{% endblock %}

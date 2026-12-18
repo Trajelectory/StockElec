@@ -1,0 +1,29 @@
+/* Rendu d'une étiquette (labels/render.js) — en millimètres réels.
+   Couleurs fixes : c'est du papier, pas l'interface (pas de thème). */
+.lbl { position: relative; overflow: hidden; box-sizing: border-box; color: #111; flex: none;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.lbl *, .lbl *::before, .lbl *::after { box-sizing: border-box; }
+.lbl-b { position: absolute; }
+.lbl-b > * { width: 100%; height: 100%; }
+.lbl-t { display: flex; flex-direction: column; overflow: hidden; }
+.lbl-t__in { max-height: 100%; overflow: hidden; overflow-wrap: break-word; word-break: break-word; }
+/* Repères de l'éditeur (champ vide, photo ou QR absents) : passent devant les styles posés en ligne par render.js. */
+.lbl-t__in.is-empty, .lbl-badge.is-empty { color: #9aa0aa !important; font-style: italic; font-weight: 400 !important; }
+.lbl-badge.is-empty { background: repeating-linear-gradient(45deg, #eef0f3 0 1mm, #f7f8fa 1mm 2mm) !important; }
+.lbl-badge { display: flex; align-items: center; padding: 0 0.6mm; overflow: hidden; white-space: nowrap; }
+.lbl-badge__in { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lbl-qr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3mm; overflow: hidden; }
+.lbl-qr img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; image-rendering: pixelated; }
+.lbl-qr.is-ph { background: repeating-conic-gradient(#222 0 25%, #fff 0 50%) 0 0 / 25% 25% !important; opacity: .35; }
+.lbl-qr__lbl { flex: none; color: #555; line-height: 1; font-family: ui-monospace, Consolas, monospace; }
+.lbl-bc { display: flex; flex-direction: column; align-items: stretch; overflow: hidden; }
+.lbl-bc svg { flex: 1; min-height: 0; width: 100%; display: block; }
+.lbl-bc__txt { flex: none; text-align: center; line-height: 1.1; font-family: ui-monospace, Consolas, monospace; }
+.lbl-img { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.lbl-img img { max-width: 100%; max-height: 100%; width: 100%; height: 100%; }
+.lbl-img.is-ph { background-image: linear-gradient(135deg, transparent 47%, #c8ccd3 47% 53%, transparent 53%) !important; outline: 0.2mm dashed #c8ccd3; outline-offset: -0.2mm; }
+.lbl-rect { }
+.lbl-sep { display: flex; }
+/* Code couleur d'une résistance (bloc « bands ») */
+.lbl-bands { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.lbl-bands i { position: absolute; top: 0; bottom: 0; display: block; }

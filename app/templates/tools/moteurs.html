@@ -1,0 +1,134 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% import 'tools/_schema.html' as sc %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    {{ modes([('a4988', 'Pas à pas · A4988'), ('drv8825', 'Pas à pas · DRV8825'), ('relais', 'Bobine de relais')]) }}
+    <div class="tl-fields tl-fields--2" data-when="a4988">
+      {{ field('ia', 'Courant par phase du moteur', '800m', 'A', 'dans la datasheet du moteur') }}
+      {{ field('rcs', 'Résistance de mesure (RCS)', '0,068', 'Ω', '0,068 Ω sur les cartes Pololu depuis 2017, 0,050 Ω avant') }}
+    </div>
+    <div class="tl-fields tl-fields--2" data-when="drv8825" hidden>
+      {{ field('id', 'Courant par phase du moteur', '1', 'A', 'dans la datasheet du moteur') }}
+    </div>
+    <div class="tl-fields tl-fields--3" data-when="relais" hidden>
+      {{ field('vc', 'Tension de la bobine', '5', 'V') }}
+      {{ field('rc', 'Résistance de la bobine', '70', 'Ω', '70 Ω pour un Songle SRD-05VDC') }}
+      {{ field('vg', 'Tension du GPIO', '3,3', 'V') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Vref à régler', 'tl-res--accent') }}
+      {{ res('second', 'Courant limité à') }}
+      {{ res('third', 'Refroidissement') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <span class="tl-formula" data-when="a4988">Vref = 8 × Imax × RCS</span>
+    <span class="tl-formula" data-when="drv8825" hidden>Vref = Imax / 2</span>
+    <span class="tl-formula" data-when="relais" hidden>I = U / R · Rb = (Vgpio − 0,7) / (I / 10)</span>
+    <span class="tl-muted" data-when="a4988 drv8825">Vref se mesure au voltmètre, carte alimentée, entre le potentiomètre de réglage (ou le point « ref ») et la masse. Règle-le sous le courant nominal du moteur : un pas à pas chauffe beaucoup, c'est normal jusqu'à un certain point.</span>
+    <span class="tl-muted" data-when="relais" hidden>Une bobine de relais demande plusieurs dizaines de mA : bien plus qu'un GPIO ne peut fournir. Un NPN avec un β forcé de 10 la commande franchement (voir la fiche Transistors en commutation).</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Relais et moteur à courant continu</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Relais commandé par un NPN : la diode aux bornes de la bobine absorbe la surtension à la coupure', 330, 180) %}
+        {{ sc.rail(150, 24, '5 V') }}{{ sc.wire('M150 24H200V34M150 64V84M200 74H150') }}
+        {{ sc.relay_coil(150, 24, 90) }}{{ sc.lbl(136, 48, 'bobine', 'small', 'end') }}
+        {{ sc.diode(200, 74, -90) }}{{ sc.lbl(212, 58, 'diode', 'small') }}{{ sc.node(150, 74) }}
+        {{ sc.npn(144, 108) }}{{ sc.gnd(150, 132) }}
+        {{ sc.pin(30, 108) }}{{ sc.lbl(26, 96, 'GPIO', 'accent') }}{{ sc.wire('M33 108H60M100 108H120') }}{{ sc.res(60, 108) }}{{ sc.lbl(80, 96, 'Rb', 'small', 'middle') }}
+        <path class="tl-svg__dash" d="M164 44H258"/>
+        {{ sc.wire('M270 26V40M270 72V100') }}<path class="tl-svg__part" d="M270 42L256 68"/>{{ sc.pin(270, 72) }}<circle cx="270" cy="40" r="2" class="tl-svg__node"/>
+        {{ sc.lbl(270, 16, 'contact', 'small', 'middle') }}{{ sc.lbl(270, 116, 'vers la charge', 'small', 'middle') }}
+      {% endcall %}
+      {% call sc.fig('Pont en H : S1 + S4 fermés, le moteur tourne dans un sens ; S2 + S3, dans l\'autre. Jamais S1 + S2 : court-circuit', 320, 190) %}
+        {{ sc.wire('M60 20H260M60 170H260') }}{{ sc.lbl(60, 14, '+V', 'small') }}
+        {% for x in (90, 230) %}
+        {{ sc.wire('M' ~ x ~ ' 20V34M' ~ x ~ ' 66V124M' ~ x ~ ' 156V170') }}
+        {{ sc.pin(x, 36) }}{{ sc.pin(x, 64) }}{{ sc.pin(x, 126) }}{{ sc.pin(x, 154) }}
+        {% endfor %}
+        <path class="tl-svg__accent-line" d="M90 20V36L90 64V95H140M180 95H230V126L230 154V170"/>
+        <path class="tl-svg__part" d="M230 38L242 62M90 128L102 152"/>
+        {{ sc.wire('M90 95H130M170 95H230') }}{{ sc.motor(130, 95) }}
+        {{ sc.lbl(80, 54, 'S1', 'accent', 'end') }}{{ sc.lbl(252, 54, 'S3', 'small') }}{{ sc.lbl(80, 144, 'S2', 'small', 'end') }}{{ sc.lbl(240, 144, 'S4', 'accent') }}
+        {{ sc.gnd(160, 170) }}
+      {% endcall %}
+    </div>
+    <div class="fc-cards">
+      <div class="fc-card"><b>Un moteur dans un seul sens</b><span>Un MOSFET canal N côté masse, comme pour une LED de puissance, avec la même diode de roue libre aux bornes du moteur. La vitesse se règle en PWM sur la grille.</span></div>
+      <div class="fc-card"><b>Dans les deux sens</b><span>Un pont en H : quatre interrupteurs (transistors) autour du moteur. On l'achète en puce toute faite, qui gère aussi les temps morts pour éviter de fermer deux interrupteurs du même côté.</span></div>
+      <div class="fc-card"><b>Le contact du relais</b><span>Le côté contact est isolé de la bobine : il peut couper du secteur. Un Songle SRD-05VDC coupe 10 A sous 240 V alternatif ou 28 V continu, avec une bobine 5 V de 70 Ω (71,4 mA).</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Servomoteur</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Une impulsion toutes les 20 ms (50 Hz) : sa durée donne la position. Valeurs courantes pour un SG90 ; la plage réelle varie d\'un servo à l\'autre', 380, 170, wide=True) %}
+        {% for w, txt, ang in [(20, '1 ms', 0), (30, '1,5 ms', 90), (40, '2 ms', 180)] %}
+        {% set y = 52 + loop.index0 * 46 %}
+        {{ sc.lbl(12, y - 4, txt, 'accent') }}
+        <path class="tl-svg__wave" d="M80 {{ y }}H100V{{ y - 20 }}H{{ 100 + w }}V{{ y }}H230V{{ y - 20 }}H{{ 230 + w }}V{{ y }}H290"/>
+        <path class="tl-svg__part" d="M172 {{ y - 6 }}l6 12M178 {{ y - 6 }}l6 12"/>
+        <circle cx="330" cy="{{ y - 10 }}" r="13" class="tl-svg__part"/>
+        <path class="tl-svg__accent-line" d="M330 {{ y - 10 }}l{{ (-18 if ang == 0 else 0 if ang == 90 else 18) }} {{ (-18 if ang == 90 else 0) }}"/>
+        <circle cx="330" cy="{{ y - 10 }}" r="2.5" class="tl-svg__node"/>
+        {{ sc.lbl(354, y - 6, ang ~ '°', 'small') }}
+        {% endfor %}
+        <path class="tl-svg__dim" d="M100 18H230M100 14v8M230 14v8"/>{{ sc.lbl(165, 12, '20 ms', 'small', 'middle') }}
+      {% endcall %}
+    </div>
+    <div class="fc-table fc-table--2">
+      <div class="fc-tr"><span>Fils d'un SG90</span><span>marron = masse · rouge = + (5 V typique) · orange = signal</span></div>
+      <div class="fc-tr"><span>Alimentation</span><span>pas depuis le régulateur du micro : un servo tire de fortes pointes de courant en démarrant. Masses communes entre le servo et le micro.</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Moteur pas à pas et son driver</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Le micro donne STEP (un pas par impulsion) et DIR (le sens). Le driver alimente les deux bobines et limite le courant. 47 µF au moins sur VMOT, au plus près', 440, 170, wide=True) %}
+        {{ sc.block(14, 72, 80, 70, 'Micro') }}
+        {{ sc.arrow(94, 98, 176, 98) }}{{ sc.arrow(94, 122, 176, 122) }}{{ sc.lbl(106, 92, 'STEP', 'small') }}{{ sc.lbl(106, 116, 'DIR', 'small') }}
+        {{ sc.block(176, 48, 100, 100, 'Driver', 'A4988 / DRV8825') }}
+        {{ sc.pin(110, 20) }}{{ sc.lbl(104, 24, 'VMOT', 'accent', 'end') }}{{ sc.wire('M113 20H226V48') }}
+        {{ sc.node(144, 20) }}{{ sc.cap(144, 20, 90, pol=True) }}{{ sc.gnd(144, 60) }}{{ sc.lbl(154, 44, '47 µF', 'small') }}
+        {% for y, t in [(70, '1A'), (86, '1B'), (110, '2A'), (126, '2B')] %}{{ sc.wire('M276 ' ~ y ~ 'H340') }}{{ sc.lbl(284, y - 3, t, 'small') }}{% endfor %}
+        <rect x="340" y="56" width="84" height="84" rx="8" class="tl-svg__box"/>
+        <circle cx="382" cy="98" r="28" class="tl-svg__part"/>{{ sc.lbl(382, 103, 'M', 'name', 'middle') }}
+        {{ sc.lbl(382, 158, 'deux bobines', 'small', 'middle') }}
+      {% endcall %}
+    </div>
+    <div class="fc-table">
+      <div class="fc-tr fc-th"><span></span><span>A4988 (carte Pololu)</span><span>DRV8825 (carte Pololu)</span></div>
+      <div class="fc-tr"><span>Tension moteur</span><span class="mono">8 à 35 V</span><span class="mono">8,2 à 45 V</span></div>
+      <div class="fc-tr"><span>Courant sans refroidissement</span><span class="mono">≈ 1 A par phase</span><span class="mono">≈ 1,5 A par phase</span></div>
+      <div class="fc-tr"><span>Avec refroidissement</span><span class="mono">2 A</span><span class="mono">2,2 A</span></div>
+      <div class="fc-tr"><span>Réglage</span><span class="mono">Vref = 8 × I × RCS</span><span class="mono">Vref = I / 2</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'Jamais de bobine sans diode de roue libre') %}Relais, moteur, électrovanne : à la coupure, la bobine produit une pointe de tension qui détruit le transistor. Une diode en inverse à ses bornes, cathode côté +.{% endcall %}
+      {% call note('piege', 'Ne débranche pas un pas à pas sous tension') %}Brancher ou débrancher le moteur pendant que le driver est alimenté peut le détruire (avertissement de Pololu). Coupe d'abord l'alimentation moteur.{% endcall %}
+      {% call note('piege', 'Le moteur sur le régulateur du micro') %}Les moteurs et servos tirent des pointes de courant qui font chuter la tension et redémarrer le micro. Alimentation séparée pour la puissance, masses reliées en un point.{% endcall %}
+      {% call note('astuce', 'Le condensateur sur VMOT n\'est pas une option') %}Les cartes A4988 et DRV8825 n'ont que des céramiques : avec des fils d'alimentation longs, une surtension peut les tuer, même en 12 V. 47 µF électrolytique au plus près.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Pololu A4988 — Vref = 8 × I × RCS, RCS 0,068 / 0,050 Ω, 8–35 V, 1 A / 2 A, 47 µF, débranchement sous tension', 'https://pololu.com/product/1182'),
+    ('Pololu DRV8825 — Vref = I / 2, 8,2–45 V, 1,5 A / 2,2 A, 47 µF', 'https://www.pololu.com/product/2133'),
+    ('Songle SRD-05VDC-SL-C (Electrokit) — bobine 5 V, 70 Ω, 71,4 mA, contact 10 A 240 V AC / 28 V DC', 'https://www.electrokit.com/en/rela-srd-1-pol-vaxlande-5v'),
+    ('Components101 — servo SG90 : période 20 ms, 1 / 1,5 / 2 ms, couleur des fils', 'https://components101.com/motors/servo-motor-basics-pinout-datasheet'),
+  ]) }}
+</div>
+{% endblock %}

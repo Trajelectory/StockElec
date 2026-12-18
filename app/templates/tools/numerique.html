@@ -1,0 +1,68 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    <b class="fc-card-title">Résistances de tirage I2C</b>
+    {{ modes([('std', 'Standard · 100 kHz'), ('fast', 'Fast · 400 kHz'), ('plus', 'Fast+ · 1 MHz')]) }}
+    <div class="tl-fields tl-fields--2">
+      {{ field('vcc', 'Tension du bus', '3,3', 'V') }}
+      {{ field('cb', 'Capacité du bus', '100p', 'F', 'environ 10 pF par composant + les pistes') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Plage de résistance', 'tl-res--accent') }}
+      {{ res('pick', 'Valeur conseillée') }}
+      {{ res('stock', 'Dans ton stock') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <span class="tl-formula">Rp min = (VCC − VOL) / IOL</span>
+    <span class="tl-formula">Rp max = tr / (0,8473 × Cb)</span>
+    <span class="tl-muted">Trop faible, la résistance demande plus de courant que les composants ne savent en absorber (3 mA à 0,4 V). Trop forte, les fronts montent trop lentement pour la vitesse choisie. Une seule paire de résistances par bus, pas une par module.</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Niveaux logiques : 3,3 V et 5 V ensemble</h2>
+    <div class="fc-cards">
+      <div class="fc-card"><b>3,3 V vers une entrée 5 V</b><span>Une entrée 74HC alimentée en 5 V demande au moins 0,7 × VCC = 3,5 V pour un « 1 » : un 3,3 V n'est pas garanti. Les 74HCT acceptent dès 2 V (entrées compatibles TTL) : un 74HCT entre les deux règle le problème.</span></div>
+      <div class="fc-card"><b>5 V vers une entrée 3,3 V</b><span>Regarde si la broche du micro tolère 5 V (notée « FT » sur beaucoup de microcontrôleurs). Sinon : pont diviseur (lent mais simple), ou adaptateur de niveau.</span></div>
+      <div class="fc-card"><b>I2C entre 3,3 V et 5 V</b><span>Un MOSFET canal N par ligne (BSS138 typiquement), grille au 3,3 V, une résistance de tirage de chaque côté : le montage bidirectionnel classique des modules « level shifter ».</span></div>
+    </div>
+    <div class="fc-table">
+      <div class="fc-tr fc-th"><span>Entrée alimentée en 5 V</span><span>« 0 » garanti sous</span><span>« 1 » garanti au-dessus</span></div>
+      <div class="fc-tr"><span>74HC</span><span class="mono">1,5 V (0,3 × VCC)</span><span class="mono">3,5 V (0,7 × VCC)</span></div>
+      <div class="fc-tr"><span>74HCT</span><span class="mono">0,8 V</span><span class="mono">2,0 V</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les bus en un coup d'œil</h2>
+    <div class="fc-table fc-table--4">
+      <div class="fc-tr fc-th"><span></span><span>UART</span><span>I2C</span><span>SPI</span></div>
+      <div class="fc-tr"><span>Fils</span><span>TX, RX (+ masse)</span><span>SDA, SCL (+ masse)</span><span>SCK, MOSI, MISO, CS par esclave</span></div>
+      <div class="fc-tr"><span>Câblage</span><span>croisé : TX → RX</span><span>en parallèle, sorties à drain ouvert + tirages</span><span>en parallèle, sauf CS</span></div>
+      <div class="fc-tr"><span>Vitesse</span><span>fixée à l'avance des deux côtés (115 200 bauds…)</span><span>100 k / 400 k / 1 MHz</span><span>plusieurs MHz</span></div>
+      <div class="fc-tr"><span>Adressage</span><span>point à point</span><span>adresse 7 bits par composant</span><span>une ligne CS par composant</span></div>
+      <div class="fc-tr"><span>Au repos</span><span>ligne à l'état haut</span><span>lignes hautes (tirages)</span><span>selon le mode (CPOL / CPHA)</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'Une entrée ne doit jamais flotter') %}Une entrée CMOS en l'air capte le bruit, oscille et fait consommer le circuit. Une résistance de tirage (10 à 100 kΩ) vers VCC ou la masse, ou la résistance interne du micro.{% endcall %}
+      {% call note('piege', 'Trop de modules I2C, trop de tirages') %}Chaque module du commerce apporte souvent ses propres résistances de 4,7 ou 10 kΩ. À plusieurs, elles se retrouvent en parallèle et la valeur équivalente peut passer sous Rp min. Dessoude les tirages en trop.{% endcall %}
+      {% call note('astuce', 'Anti-rebond d\'un bouton') %}Les contacts rebondissent pendant quelques millisecondes. En logiciel : ignorer les changements pendant 10 à 50 ms. En matériel : une RC (10 kΩ et 1 µF, soit τ = 10 ms) suivie d'une entrée à trigger de Schmitt (74HC14).{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('TI / NXP SLVA689 — formules Rp min et Rp max, temps de montée et capacités max par mode, VOL / IOL', 'https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/0841.calculating-the-pull_5F00_ups-for-i2c-lines.pdf'),
+    ('Texas Instruments, forum E2E — 74HC : VIH 0,7 × VCC, VIL 0,3 × VCC', 'https://e2e.ti.com/support/logic-group/logic/f/logic-forum/650947/sn74hc08-q1-sn74hc08-vih-vil-level-at-vcc-5v'),
+    ('Texas Instruments SN74HCT08 — VIH 2 V, VIL 0,8 V sous 4,5–5,5 V', 'https://ti.com/document-viewer/SN74HCT08/datasheet/GUID-742CE90D-DD45-4527-BAB9-5CADD4BD67A3'),
+  ]) }}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% if pg.total_pages > 1 %}
+{% macro link(p) -%}
+{% if pagination_endpoint is defined %}
+{{ url_for(pagination_endpoint, page=p, **(pagination_args or {})) }}
+{%- else -%}
+{{ url_for('stock.index', page=p, per_page=pg.per_page, cat=active_cat, q=q or None, low='1' if low_only else None) }}
+{%- endif -%}
+{%- endmacro %}
+<nav class="pager" aria-label="Pagination">
+  {% if pg.page > 1 %}
+    <a class="pager__btn" href="{{ link(pg.page - 1) }}" aria-label="Page précédente">‹</a>
+  {% else %}
+    <span class="pager__btn is-disabled">‹</span>
+  {% endif %}
+
+  {% for p in pg.window %}
+    {% if p is none %}
+      <span class="pager__gap">…</span>
+    {% else %}
+      <a class="pager__num {{ 'is-active' if p == pg.page }}" href="{{ link(p) }}">{{ p }}</a>
+    {% endif %}
+  {% endfor %}
+
+  {% if pg.page < pg.total_pages %}
+    <a class="pager__btn" href="{{ link(pg.page + 1) }}" aria-label="Page suivante">›</a>
+  {% else %}
+    <span class="pager__btn is-disabled">›</span>
+  {% endif %}
+</nav>
+{% endif %}

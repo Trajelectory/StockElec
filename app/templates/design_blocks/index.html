@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Blocs de conception · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+<div class="blk" data-blk data-panel-url="{{ url_for('design_blocks.panel', block_id=0) }}" data-selected="{{ selected or '' }}">
+  <div class="blk-head">
+    <div>
+      <h1 class="blk-title">Blocs de conception</h1>
+      <span class="blk-sub">Tes sous-circuits KiCad éprouvés, prêts à glisser dans un nouveau schéma.
+        <b class="mono">{{ cards|length }}</b> bloc{{ 's' if cards|length > 1 }}
+        {%- if n_stale %} · <span class="blk-sub--warn">{{ n_stale }} à synchroniser avec KiCad</span>
+        {%- elif n_synced %} · synchronisé{{ 's' if n_synced > 1 }} avec <span data-kicad-label>KiCad</span>{% endif %}</span>
+    </div>
+    <div class="blk-head__acts" data-db-kicad>
+      <span class="set-msg" data-db-sync-result hidden></span>
+      <button type="button" class="btn btn--ghost" data-db-sync title="Recopie les blocs dans la bibliothèque de blocs de KiCad 10">
+        <svg class="icon"><use href="#i-refresh"/></svg> Synchroniser avec KiCad</button>
+      <a class="btn" href="{{ url_for('design_blocks.new') }}"><svg class="icon"><use href="#i-plus"/></svg> Nouveau bloc</a>
+    </div>
+  </div>
+
+  {% if cards %}
+  <div class="blk-bar">
+    <label class="blk-search"><svg class="icon"><use href="#i-search"/></svg>
+      <input type="search" placeholder="Nom, tag, composant utilisé…" aria-label="Chercher un bloc" data-blk-q></label>
+    <div class="blk-chips">
+      <button type="button" class="blk-chip is-on" data-blk-tag="">Tous <b>{{ cards|length }}</b></button>
+      {% for t, n in tags %}<button type="button" class="blk-chip" data-blk-tag="{{ t }}">{{ t }} <b>{{ n }}</b></button>{% endfor %}
+    </div>
+  </div>
+
+  <div class="blk-layout">
+    <section class="blk-grid" data-blk-grid>
+      {% for c in cards %}{% set b = c.b %}
+      <article class="blk-card {{ 'is-sel' if b['id'] == selected }}" tabindex="0" data-blk-card="{{ b['id'] }}"
+               data-tags="{{ c.tags|tojson|forceescape }}" data-search="{{ c.search }}" aria-label="{{ b['name'] }}">
+        <div class="blk-cover">
+          {% if b['thumbnail'] %}<img src="{{ url_for('design_blocks.thumbnail_img', block_id=b['id']) }}" alt="" loading="lazy">
+          {% elif c.sch_file %}<kicanvas-embed src="{{ url_for('design_blocks.view_file', block_id=b['id'], file_id=c.sch_file['id'], filename=c.sch_file['filename']) }}" controls="none"></kicanvas-embed>
+          {% else %}<svg class="icon"><use href="#i-board"/></svg>{% endif %}
+          {% if c.n_missing %}<span class="blk-badge">{{ c.n_missing }} pièce{{ 's' if c.n_missing > 1 }} manquante{{ 's' if c.n_missing > 1 }}</span>{% endif %}
+        </div>
+        <div class="blk-card__body">
+          <b class="blk-card__name">{{ b['name'] }}</b>
+          {% if b['description'] %}<span class="blk-card__desc">{{ b['description'] }}</span>{% endif %}
+          {% if c.tags %}<span class="blk-tags">{% for t in c.tags %}<span class="blk-tag">{{ t }}</span>{% endfor %}</span>{% endif %}
+          <span class="blk-card__meta">
+            {%- if c.has_parts %}<span>{{ c.n_parts }} composant{{ 's' if c.n_parts > 1 }}</span>{% endif -%}
+            <span>{{ c.n_files }} fichier{{ 's' if c.n_files > 1 }}</span>
+            {%- if b['updated_at'] %}<span>modifié {{ b['updated_at'][8:10] }}/{{ b['updated_at'][5:7] }}</span>{% endif -%}
+          </span>
+        </div>
+      </article>
+      {% endfor %}
+      <p class="blk-none" data-blk-none hidden>Aucun bloc ne correspond. <button type="button" class="blk-link" data-blk-reset>Tout afficher</button></p>
+    </section>
+
+    <aside class="blk-panel" data-blk-panel aria-live="polite"></aside>
+  </div>
+
+  {% else %}
+  <div class="blk-empty">
+    <svg class="icon"><use href="#i-board"/></svg>
+    <h2>Aucun bloc de conception pour l'instant</h2>
+    <p>Range ici tes sous-circuits éprouvés (alimentation, chargeur, étage audio…) avec leurs fichiers <code>.kicad_sch</code> et <code>.kicad_pcb</code>. StockElec lit les composants du schéma et te dit ce qui manque dans ton stock pour les câbler.</p>
+    <a class="btn" href="{{ url_for('design_blocks.new') }}"><svg class="icon"><use href="#i-plus"/></svg> Créer un bloc</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendor/kicanvas.js') }}"></script>
+{% endblock %}

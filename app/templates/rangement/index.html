@@ -1,0 +1,498 @@
+{% extends 'base.html' %}
+{% block title %}Rangement · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+{% block content %}
+{% macro bin_shape(size) -%}
+  {%- set w = size.split('x')[0]|int -%}{%- set h = size.split('x')[1]|int -%}
+  {{- 'sq' if w == 1 and h == 1 else ('wide' if w > h else ('tall' if h > w else 'big')) -}}
+{%- endmacro %}
+
+<div class="rg rg3 rg5" data-storage-id="{{ storage['id'] }}">
+
+  {# ───────── Barre du haut : titre, recherche en direct, actions ───────── #}
+  {# ───────── Un seul en-tête : où je suis, puis les actions ───────── #}
+  <div class="rg5-head">
+    <div class="rg3-furnbar rg5-furn">
+      <details class="rg3-furnsel" data-rg-furnsel>
+        <summary title="Changer de meuble">
+          <span class="rg3-furnsel__ic">{{ storage['icon'] or '🗄️' }}</span>
+          <span class="rg3-furnsel__txt" title="{{ storage['name'] }}{{ (' · préfixe ' ~ storage['prefix']) if storage['prefix'] }}"><b>{{ storage['name'] }}</b></span>
+          <span class="rg3-furnsel__dot mono" data-furn-sum-dot hidden></span>
+          {% if storages|length > 1 %}<svg class="icon rg3-furnsel__car"><use href="#i-chevron-down"/></svg>{% endif %}
+        </summary>
+      {% if storages|length > 1 %}
+      <nav class="rg-furn rg3-furn" aria-label="Meubles">
+        {% for s in storages %}
+        {% set st = storage_stats[s['id']] %}
+        <a class="rg-furn__item {{ 'is-active' if s['id'] == storage['id'] }}" href="{{ url_for('rangement.index', storage=s['id']) }}" data-furn="{{ s['id'] }}" title="{{ s['name'] }} · {{ st.filled }}/{{ st.total }}">
+          <span class="rg-furn__dot mono" data-furn-dot="{{ s['id'] }}"></span>
+          <span class="rg-furn__ic">{{ s['icon'] or '🗄️' }}</span>
+          <span class="rg-furn__txt"><b>{{ s['name'] }}</b><span class="mono"{% if s['id'] == storage['id'] %} data-furn-stat{% endif %}><span data-furn-fill>{{ st.filled }}/{{ st.total }}</span></span></span>
+        </a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+      </details>
+        <button class="rg-ib rg-ib--sm" type="button" data-rg-furn-manage title="Gérer les meubles (noms, préfixes, IP des LED)" aria-label="Gérer les meubles"><svg class="icon"><use href="#i-settings"/></svg></button>
+      </div>
+    {% if grids %}
+    <div class="rg5-crumb"><span class="rg4-crumb__sep">›</span>
+      <span class="rg-tab__code mono" data-rg4-crumb-code></span>
+      <b data-rg-tray-name></b>
+      <span class="mono rg5-crumb__dims"><span data-rg-tray-dims></span> · <span data-rg-tray-fill></span></span>
+    </div>
+    {% endif %}
+    <span class="rg5-sp"></span>
+    <span class="rg-savestate" data-rg-savestate aria-live="polite"></span>
+    <button class="btn btn--sm" type="button" data-rg-save hidden><svg class="icon"><use href="#i-refresh"/></svg> Réessayer</button>
+    {% if grids %}
+    <div class="rg3-modesw" role="group" aria-label="Mode">
+      <button class="rg-mode__btn" type="button" data-rg-mode="read" title="Voir : clic sur un bac = son détail à droite"><svg class="icon"><use href="#i-eye"/></svg> Voir</button>
+      <button class="rg-mode__btn is-active" type="button" data-rg-mode="edit" title="Organiser : clic = ranger / remplacer · glisser = déplacer · clic droit = actions"><svg class="icon"><use href="#i-edit"/></svg> Organiser</button>
+    </div>
+    <div class="rg5-aff">
+      <button class="btn btn--ghost btn--sm rg5-aff__btn" type="button" data-rg5-aff aria-expanded="false"><svg class="icon"><use href="#i-eye"/></svg> Affichage <svg class="icon rg5-car"><use href="#i-chevron-down"/></svg></button>
+      <div class="rg5-aff__menu" data-rg5-aff-menu hidden>
+        <span class="rg3-lbl">Couleurs des bacs</span>
+        <div class="rg5-seg" role="group" aria-label="Couleurs des bacs">
+          <button type="button" class="is-active" data-rg-layer="cat">Catégories</button>
+          <button type="button" data-rg-layer="stock">Stock</button>
+          <button type="button" data-rg-layer="usage" title="Ce que tu sors le plus (12 derniers mois)">Utilisation</button>
+          <button type="button" data-rg-layer="projet">Projet</button>
+        </div>
+        <select class="rg3-proj" data-rg-proj hidden aria-label="Projet">
+          <option value="">Choisir un projet…</option>
+          {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+        <label class="rg5-row">Tiroir en relief <span class="rg5-hint">(mode Voir)</span>
+          <button type="button" class="rg5-tg" data-rg4-relief role="switch" aria-label="Tiroir en relief"></button></label>
+        <div class="rg5-row">Taille des bacs
+          <div class="rg-zoom" role="group" aria-label="Zoom">
+            <button class="rg3-fit" type="button" data-rg-fit aria-pressed="true" title="Ajuster le tiroir à la place disponible">Ajuster</button>
+            <button class="rg-ib rg-ib--sm" type="button" data-rg-zoom-step="-1" aria-label="Dézoomer">−</button>
+            <span class="mono" data-rg-zoom-val>100 %</span>
+            <button class="rg-ib rg-ib--sm" type="button" data-rg-zoom-step="1" aria-label="Zoomer">+</button>
+          </div>
+        </div>
+        <div class="rg5-more">
+          <a href="{{ url_for('labels.print_page', source='facades', storage=storage['id']) }}"><svg class="icon"><use href="#i-tag"/></svg> Étiquettes des façades</a>
+          <a href="{{ url_for('labels.print_page', source='tray', model='faces29') }}" data-rg-face-labels><svg class="icon"><use href="#i-tag"/></svg> Étiquettes des bacs (face avant)</a>
+          <button type="button" data-rg-export><svg class="icon"><use href="#i-download"/></svg> Exporter PNG</button>
+          <button type="button" data-rg-manage><svg class="icon"><use href="#i-settings"/></svg> Plateaux</button>
+          <button type="button" class="rg-edit-only rg5-danger" data-rg-clear><svg class="icon"><use href="#i-trash"/></svg> Vider ce plateau</button>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn--ghost btn--sm rg3-btn rg3-btn--low" type="button" data-rg-low aria-pressed="false" title="Montrer les cases sous le seuil{{ ' (et les allumer en rouge)' if led_on }}">
+      <span class="rg3-dot"></span> Stocks bas <span class="mono" data-rg-low-n>{{ n_low }}</span></button>
+    <button class="btn btn--sm rg3-btn rg5-pri {{ 'btn--ghost' if not n_unplaced }}" type="button" data-rg-ranger {{ 'disabled' if not n_unplaced }}>Ranger… <span class="mono" data-rg-ranger-n>{{ n_unplaced or '' }}</span></button>
+    {% endif %}
+    <button class="btn btn--ghost btn--sm rg5-k" type="button" data-rg4-palette-open title="Toutes les commandes"><kbd>Ctrl</kbd><kbd>K</kbd></button>
+  </div>
+
+  {% if grids %}
+  <div class="rg3-body">
+    {# ───────── Le meuble : ses tiroirs empilés (clic = ouvrir, lâcher un bac = l'y envoyer) ───────── #}
+    <aside class="rg3-cab" aria-label="Le meuble">
+      <span class="rg3-lbl">Tiroirs</span>
+      <div class="rg3-cabinet" data-rg-tabs>
+        {% for g in grids %}
+        {% set st = tray_stats[g.code] %}
+        {% set pct = (st.filled / st.total * 100) | round | int if st.total else 0 %}
+        <button class="rg-tab rg3-drawer {{ 'is-active' if g.code == active }}" type="button" data-tray="{{ g.code }}">
+          <span class="rg3-drawer__lamp"></span>
+          <span class="rg-tab__dot" data-tab-dot="{{ g.code }}"></span>
+          <span class="rg3-drawer__top">
+            <span class="rg-tab__code mono">{{ g.code }}</span>
+            <span class="rg-tab__name">{{ g.tray['name'] or 'Plateau' }}</span>
+          </span>
+          <span class="rg3-drawer__bot">
+            <span class="rg-tab__bar"><i data-tab-bar="{{ g.code }}" style="width: {{ pct }}%"></i></span>
+            <span class="rg3-drawer__cats">{% for c in tray_cats.get(g.code, []) %}<i style="background: {{ c }}"></i>{% endfor %}</span>
+            <span class="rg-tab__count" data-tab-count="{{ g.code }}">{{ st.filled }}/{{ st.total }}</span>
+          </span>
+        </button>
+        {% endfor %}
+      </div>
+      <button class="rg3-add" type="button" data-rg-manage><svg class="icon"><use href="#i-plus"/></svg> Plateaux</button>
+
+      {% if led_on %}
+      {# LED : une pastille ; les actions (défiler, éteindre, plan, fiche) passent par Ctrl+K #}
+      <div class="led-strip rg5-led" data-led-strip data-storage="{{ storage['id'] }}">
+        <span class="set-pill" data-led-pill>💡 …</span><span class="led-strip__txt"><b class="mono" data-led-total>…</b> LED</span>
+        <span hidden><button type="button" data-led-chase></button><button type="button" data-led-off></button><button type="button" data-led-plan></button></span>
+      </div>
+      {% endif %}
+
+      {% if legend %}
+      <div class="rg3-legend" data-rg-legend>
+        <span class="rg3-lbl" data-rg-legend-title>Couleurs = catégories</span>
+        <div data-rg-legend-cat>{% for c in legend %}<span title="{{ c.full }}"><i style="background: {{ c.color }}"></i>{{ c.name }}</span>{% endfor %}</div>
+        <div data-rg-legend-alt hidden></div>
+      </div>
+      {% endif %}
+    </aside>
+
+    {# ───────── Le tiroir ouvert ───────── #}
+    <section class="rg-main rg3-main">
+
+      {# ───────── Grilles (tous les plateaux, bascule côté client) ───────── #}
+      <div class="rg-gridwrap" data-rg-gridwrap>
+        {% for g in grids %}
+        <div class="rg-plateau {{ 'is-active' if g.code == active }}" data-plateau="{{ g.code }}" data-tray-id="{{ g.tray['id'] }}" data-label="{{ (storage['prefix'] ~ '-' ~ g.code) if storage['prefix'] else g.code }}">
+          <div class="rg-orient">Fond du tiroir</div>
+          <div class="rg-grid" data-cols="{{ g.cols }}" data-rows="{{ g.rows }}"
+               style="grid-template-columns: repeat({{ g.cols }}, var(--cell, 124px)); grid-template-rows: repeat({{ g.rows }}, var(--cell, 124px));{% if g.tray['color'] %} --plate: {{ g.tray['color'] }};{% endif %}">
+            {% for row in range(g.rows) %}
+              {% for col in range(g.cols) %}
+                {% set idx = row * g.cols + col + 1 %}
+                {% set cid = g.code ~ idx %}
+                {% if cid not in g.absorbed %}
+                  {% set comp = comps_by_id.get(assignments.get(cid)) %}
+                  {% set size = sizes.get(cid, '1x1') %}
+                  <button type="button"
+                          class="rg-cell rg-cell--{{ bin_shape(size) }}{{ ' is-filled' if comp }}{{ (' rg-cell--' ~ comp.state) if comp and comp.state != 'ok' else '' }}"
+                          data-cell="{{ cid }}" data-tray="{{ g.code }}"
+                          {% if comp %}data-comp="{{ comp.id }}" data-cat="{{ (comp.category_path or '').split(' / ')[0] }}" data-href="{{ url_for('stock.detail', component_id=comp.id) }}" data-name="{{ ((comp.description or '') ~ ' ' ~ (comp.lcsc or '') ~ ' ' ~ (comp.mpn or '') ~ ' ' ~ (comp.package or '') ~ ' ' ~ (comp.category_path or ''))|lower }}"{% endif %}
+                          aria-label="Case {{ cid }}{{ (' : ' ~ (comp.description or comp.lcsc) ~ ', ' ~ comp.quantity ~ ' pièces') if comp else ' vide' }}"
+                          style="grid-column: {{ col+1 }} / span {{ size.split('x')[0] }}; grid-row: {{ row+1 }} / span {{ size.split('x')[1] }};{% if comp %} --bin: {{ comp | cat_color }};{% endif %}">
+                    {% if comp %}
+                      <span class="rg-bin__id mono">{{ cid }}{% if size != '1x1' %} <small>{{ size|replace('x', '×') }}</small>{% endif %}</span>
+                      {% if comp.state == 'low' %}<span class="rg-bin__flag rg-bin__flag--low">bas</span>{% elif comp.state == 'out' %}<span class="rg-bin__flag rg-bin__flag--out">rupture</span>{% endif %}
+                      <span class="rg-bin__body">
+                        <span class="rg-bin__ic"><img src="{{ comp.img }}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{{ comp.icon_img }}'"></span>
+                        <span class="rg-bin__txt">
+                          <span class="rg-bin__val">{{ comp.description or comp.lcsc or '?' }}</span>
+                          {% if comp.package %}<span class="rg-bin__sub mono">{{ comp.package }}</span>{% endif %}
+                        </span>
+                      </span>
+                      <span class="rg-bin__tab"><span class="rg-bin__ref mono">{{ comp.lcsc or '' }}</span><span class="rg-bin__qty mono">{{ comp.quantity }}</span></span>
+                    {% else %}
+                      <span class="rg-cell__id mono">{{ cid }}</span>
+                    {% endif %}
+                  </button>
+                {% endif %}
+              {% endfor %}
+            {% endfor %}
+          </div>
+          <div class="rg-orient rg-orient--face">Façade du tiroir</div>
+        </div>
+        {% endfor %}
+      </div>
+
+      {# ───────── La barre de commande : chercher, prendre, tout le reste avec Ctrl+K ───────── #}
+      <div class="rg4-cmd" data-rg4-cmd>
+        <div class="rg4-chips" data-rg4-chips></div>
+        <div class="rg4-bar">
+          <div class="rg-find rg4-find">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <input type="text" data-rg-find placeholder="Chercher dans le meuble… (10k, NE555, 0805, C25804)" autocomplete="off" aria-label="Trouver un composant">
+            <span class="rg3-find__n" data-rg-find-count></span>
+            <button class="rg-find__clear" type="button" data-rg-find-clear hidden aria-label="Effacer">✕</button>
+          </div>
+          <div class="rg-find-nav" data-rg-find-nav hidden>
+            <button type="button" data-rg-find-prev title="Précédent (Shift+F3)">‹</button>
+            <span data-rg-find-status></span>
+            <button type="button" data-rg-find-next title="Suivant (F3)">›</button>
+          </div>
+          {% if led_on %}
+          <label class="rg3-live" title="Les cases trouvées s'allument dans le meuble pendant que tu tapes">
+            <input type="checkbox" data-rg-live><span class="rg3-sw"></span> 💡 en direct</label>
+          {% endif %}
+          <span class="rg4-bar__keys"><kbd>/</kbd> chercher <kbd>↵</kbd> choisir <kbd>Ctrl K</kbd> commandes</span>
+        </div>
+        <div class="rg-other rg4-other" data-rg-find-other hidden></div>
+      </div>
+    </section>
+
+    {# ───────── À droite : le bac, l'établi, à ranger (un sujet à la fois) ───────── #}
+    <aside class="rg3-side" data-rg-side aria-live="polite">
+      <div class="rg5-tabs" role="tablist">
+        <button type="button" role="tab" class="is-active" data-rg5-tab="bac">Bac</button>
+        <button type="button" role="tab" data-rg5-tab="etabli">Établi <span class="mono" data-rg5-n-etabli></span></button>
+        <button type="button" role="tab" data-rg5-tab="ranger">À ranger <span class="mono rg5-warn" data-rg5-n-ranger>{{ n_unplaced or '' }}</span></button>
+      </div>
+      <div class="rg5-pane" data-rg5-pane="bac">
+      <div class="rg3-side__empty" data-rg-side-empty>
+        <div class="rg3-card" data-rg-sum></div>
+        <p class="rg3-side__keys">Clique un bac pour son détail · <kbd>/</kbd> chercher · <kbd>F3</kbd> suivant · <kbd>Échap</kbd> tout effacer</p>
+      </div>
+      <div data-rg-side-body hidden></div>
+      </div>
+      <div class="rg5-pane" data-rg5-pane="etabli" hidden>
+
+      {# L'établi : ce qui a été sorti pour travailler #}
+      <div class="rg3-card rg4-bench" data-rg4-bench>
+        <div class="rg4-bench__hd"><b>🧰 Sur l'établi <span class="mono" data-rg4-bench-n></span></b><span class="rg3-mute" data-rg4-bench-since></span></div>
+        <div class="rg4-bench__list" data-rg4-bench-list></div>
+        <div class="rg4-bench__step" data-rg4-bench-step hidden></div>
+        <button class="rg4-bench__go" type="button" data-rg4-bench-all>Tout ranger : leurs cases s'allument une par une</button>
+      </div>
+      </div>
+      <div class="rg5-pane" data-rg5-pane="ranger" hidden>
+
+      {# À ranger #}
+      <div class="rg3-card rg-todo rg4-todo" data-rg-todo aria-label="Composants à ranger">
+        <div class="rg-todo__head">
+          <b>À ranger</b>
+          <span class="rg-todo__count mono" data-rg-todo-count>{{ n_unplaced }}</span>
+          <span class="rg-todo__hint">clic : case proposée · glisser sur une case</span>
+          <button class="rg-ib rg-ib--sm" type="button" data-rg-todo-toggle aria-expanded="true" aria-label="Replier"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
+        </div>
+        <div class="rg3-propose" data-rg-propose hidden></div>
+        <div class="rg-todo__inner" data-rg-todo-inner>
+          <div class="rg4-todo__filters">
+            <select class="rg4-todo__cat" data-rg-todo-cat aria-label="Catégorie à ranger"><option value="">Toutes les catégories</option></select>
+            <div class="rg-find rg-find--sm"><svg class="icon"><use href="#i-search"/></svg>
+              <input type="text" data-rg-todo-filter placeholder="Filtrer…" autocomplete="off" aria-label="Filtrer les composants à ranger"></div>
+            <label class="rg4-todo__here"><input type="checkbox" data-rg-todo-here> Ranger dans le tiroir ouvert uniquement</label>
+          </div>
+          <div class="rg-todo__list" data-rg-todo-list></div>
+          <p class="rg-todo__done" data-rg-todo-done hidden><svg class="icon"><use href="#i-check-circle"/></svg> Tout est rangé.</p>
+        </div>
+      </div>
+      </div>
+    </aside>
+  </div>
+
+  {% else %}
+    <div class="empty"><p>Aucun plateau dans ce rangement.</p>
+      <button class="btn" type="button" data-rg-manage style="margin-top:10px"><svg class="icon"><use href="#i-plus"/></svg> Gérer les plateaux</button>
+      <button class="btn btn--ghost" type="button" data-rg-furn-manage style="margin-top:10px">Gérer les meubles</button>
+    </div>
+  {% endif %}
+
+  <div class="rg-toast" data-rg-toast hidden role="status">
+    <span data-rg-toast-msg></span>
+    <button type="button" data-rg-toast-undo>Annuler</button>
+  </div>
+</div>
+
+{# ───────── Palette de commandes (Ctrl+K) ───────── #}
+<div class="rg4-pal" data-rg4-pal hidden>
+  <div class="rg4-pal__box" role="dialog" aria-modal="true" aria-label="Commandes">
+    <div class="rg4-pal__in"><span>›</span><input type="text" data-rg4-pal-q placeholder="Une commande, un tiroir, un projet…" autocomplete="off"></div>
+    <div class="rg4-pal__list" data-rg4-pal-list role="listbox"></div>
+    <div class="rg4-pal__foot"><kbd>↑</kbd><kbd>↓</kbd> choisir <kbd>↵</kbd> lancer <kbd>Échap</kbd> fermer</div>
+  </div>
+</div>
+
+{# ───────── Popup de case : ranger / remplacer / retirer / taille ───────── #}
+<div class="rg-modal" data-rg-modal hidden>
+  <div class="rg-modal__box" role="dialog" aria-modal="true" aria-labelledby="rg-modal-title">
+    <div class="rg-modal__head">
+      <span class="rg-modal__code mono" data-rg-code></span>
+      <div class="rg-modal__titles">
+        <div class="rg-modal__title" id="rg-modal-title" data-rg-title></div>
+        <div class="rg-modal__sub" data-rg-sub></div>
+      </div>
+      <button class="rg-ib" type="button" data-rg-close aria-label="Fermer"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+
+    {# Contenu actuel (case pleine) #}
+    <div class="rg-cur" data-rg-cur hidden>
+      <div class="rg-cur__card" data-rg-cur-card>
+        <span class="rg-cur__ic"><img data-rg-cur-img alt=""></span>
+        <span class="rg-cur__txt">
+          <b data-rg-cur-name></b>
+          <span class="mono" data-rg-cur-meta></span>
+        </span>
+        <span class="rg-cur__qty">
+          <span class="mono" data-rg-cur-qty></span>
+          <span class="rg-bin__flag" data-rg-cur-flag hidden></span>
+        </span>
+      </div>
+      <div class="rg-cur__actions">
+        <a class="btn btn--ghost btn--sm" data-rg-cur-open href="#"><svg class="icon"><use href="#i-external"/></svg> Ouvrir la fiche</a>
+        <button class="btn btn--ghost btn--sm" type="button" data-rg-replace><svg class="icon"><use href="#i-refresh"/></svg> Remplacer…</button>
+        <button class="btn btn--sm rg-btn-danger" type="button" data-rg-empty><svg class="icon"><use href="#i-trash"/></svg> Retirer de la case</button>
+      </div>
+    </div>
+
+    {# Choix du composant #}
+    <div class="rg-pick" data-rg-pick hidden>
+      <div class="rg-pick__top">
+        <label class="rg-pick__search">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input type="text" data-rg-search placeholder="Nom, réf. LCSC, MPN, boîtier…" autocomplete="off" aria-label="Chercher un composant">
+          <span class="mono" data-rg-count></span>
+        </label>
+        <div class="rg-pick__filters">
+          <div class="rg-mode" role="group" aria-label="Quels composants">
+            <button class="rg-mode__btn is-active" type="button" data-rg-scope="todo">À ranger <span class="mono" data-rg-scope-n="todo"></span></button>
+            <button class="rg-mode__btn" type="button" data-rg-scope="all">Tout le stock <span class="mono" data-rg-scope-n="all"></span></button>
+          </div>
+          <label class="rg-pick__cat">
+            <svg class="icon"><use href="#i-filter"/></svg>
+            <select data-rg-cat aria-label="Catégorie">
+              <option value="">Catégorie : toutes</option>
+              {% for c in top_cats %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="rg-pick__list" data-rg-list role="listbox" aria-label="Composants"></div>
+    </div>
+
+    {# Taille du bac #}
+    <div class="rg-sizer" data-rg-sizer hidden>
+      <div class="rg-sizer__col">
+        <span class="rg-sizer__lbl">Taille du bac</span>
+        <div class="rg-sizer__grid" data-rg-sizer-grid role="grid" aria-label="Choisir la taille du bac"></div>
+      </div>
+      <div class="rg-sizer__info">
+        <span class="rg-sizer__val mono" data-rg-sizer-val></span>
+        <span class="rg-sizer__fit" data-rg-sizer-fit></span>
+        <span class="rg-sizer__hint">Clique dans la mini-grille pour étirer le bac depuis son coin. Les cases hachurées sont prises par des bacs voisins.</span>
+        <div class="rg-sizer__actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-rg-sizer-cancel>Annuler</button>
+          <button class="btn btn--sm" type="button" data-rg-sizer-apply>Appliquer la taille</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rg-modal__foot">
+      <span class="rg-modal__keys" data-rg-keys><kbd>↑</kbd><kbd>↓</kbd> choisir <kbd>↵</kbd> ranger <kbd>Échap</kbd> fermer</span>
+      <span class="rg-modal__size">
+        Taille <span class="rg-chip mono" data-rg-size-cur></span>
+        <button class="rg-chip" type="button" data-rg-size-toggle>Changer…</button>
+      </span>
+    </div>
+  </div>
+</div>
+
+{# ───────── Infobulle au survol ───────── #}
+<div class="rg-tip" data-rg-tip hidden>
+  <div class="rg-tip__id" data-tip-id></div>
+  <div class="rg-tip__body">
+    <img class="rg-tip__img" data-tip-img alt="">
+    <div class="rg-tip__main">
+      <div class="rg-tip__name" data-tip-name></div>
+      <div class="rg-tip__lcsc mono" data-tip-lcsc></div>
+    </div>
+  </div>
+  <div class="rg-tip__tags" data-tip-tags></div>
+  <div class="rg-tip__hint" data-tip-hint></div>
+</div>
+
+{# ───────── Menu contextuel (clic droit) ───────── #}
+<div class="rg-ctx" data-rg-ctx hidden>
+  <div class="rg-ctx__lbl" data-ctx-lbl></div>
+  <button class="rg-ctx__item" type="button" data-ctx-open><svg class="icon"><use href="#i-external"/></svg> Ouvrir la fiche</button>
+  {% if led_on %}<button class="rg-ctx__item" type="button" data-ctx-locate>💡 Montrer (LED)</button>{% endif %}
+  <button class="rg-ctx__item" type="button" data-ctx-assign><svg class="icon"><use href="#i-edit"/></svg> Assigner…</button>
+  <div class="rg-ctx__sep"></div>
+  <button class="rg-ctx__item rg-ctx__item--danger" type="button" data-ctx-clear><svg class="icon"><use href="#i-trash"/></svg> Vider la case</button>
+</div>
+
+{% if led_on %}
+{# ───────── Plan de câblage du meuble ───────── #}
+<div class="led-plan-back" data-led-plan-modal hidden>
+  <div class="led-plan" role="dialog" aria-modal="true" aria-labelledby="led-plan-t">
+    <div class="led-plan__head"><h2 id="led-plan-t">💡 Plan de câblage · {{ storage['name'] }}</h2><button class="iconbtn" type="button" data-led-plan-close aria-label="Fermer">✕</button></div>
+    <div class="led-plan__body">
+      <div class="led-plan__furn" data-led-plan-furn></div>
+      <aside class="led-plan__side">
+        <div class="led-gp"><h4><i class="led-dot f"></i> GPIO 1 · façades</h4><p><span data-led-nf>1 LED</span> devant chaque tiroir (réglage « LED par façade »), <b data-led-fway>du premier au dernier</b>.</p>
+          <button class="btn btn--ghost btn--xs" type="button" data-led-rev="front">Inverser</button></div>
+        <div class="led-gp"><h4><i class="led-dot c"></i> GPIO 2 · cases</h4><p>1 LED sous chaque case, tiroir après tiroir. Dans un tiroir, <b>le serpentin part de la rangée du fond</b>, du côté où arrive le câble (réglable pour chaque tiroir ci-contre), et descend vers la façade. Le dernier DOUT revient à l'arrière par la rainure d'en face (fil de retour) et repart vers le tiroir suivant.</p>
+          <p>Seule la rangée avant d'un bac s'allume : c'est elle qui est sous le diffuseur.</p></div>
+        <div class="led-wled"><b>À régler dans WLED</b> <small>(Config → LED Preferences)</small>
+          <div class="led-wled__g"><span>Sortie 1</span><span>GPIO de ton choix · début <b class="mono">0</b> · longueur <b class="mono" data-led-F></b></span>
+            <span>Sortie 2</span><span>autre GPIO · début <b class="mono" data-led-F2></b> · longueur <b class="mono" data-led-C></b></span>
+            <span>Total</span><span><b class="mono" data-led-T></b> LED <span data-led-wled-warn></span></span></div></div>
+        <p class="led-plan__note" data-led-atelier-msg style="color:var(--danger, #e5484d)"></p>
+        <p class="led-plan__note"><b>Inverser</b> : pour une bande de façades branchée par l'autre bout. « Atelier… » applique le fichier <span class="mono">tiroir_….json</span> de l'Atelier Gridfinity (taille + arrivée du câble). « Faire défiler » montre l'ordre réel des LED.</p>
+      </aside>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ───────── Panneau « Gérer les plateaux » (glisse depuis la droite) ───────── #}
+<div class="rg-panel-overlay" data-rg-manage-overlay hidden></div>
+<div class="rg-panel" data-rg-manage-panel hidden>
+  <div class="rg-panel__head">
+    <span class="rg-panel__title"><svg class="icon"><use href="#i-settings"/></svg> Gérer les plateaux</span>
+    <button class="iconbtn" type="button" data-rg-manage-close aria-label="Fermer">✕</button>
+  </div>
+  <div class="rg-panel__body" data-rg-manage-list>
+    {% for t in trays %}
+    <div class="rg-tray" data-tray-row data-tray-id="{{ t['id'] }}">
+      <div class="rg-panel__row">
+        <input type="text" class="rg-panel__code mono" value="{{ t['code'] }}" maxlength="4" data-f="code" title="Code du plateau (lettres)" readonly>
+        <input type="text" class="rg-panel__name" value="{{ t['name'] or '' }}" placeholder="Nom" data-f="name">
+        <input type="color" class="rg-panel__color" value="{{ t['color'] or '#3a3f47' }}" data-f="color" title="Couleur de la plaque">
+        <button class="iconbtn rg-panel__del" type="button" data-tray-remove title="Supprimer"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </div>
+      <div class="rg-tray__dims">
+        <label class="rg-dim"><span>Colonnes</span><span class="rg-stepper"><button type="button" data-step="-1" aria-label="Une colonne de moins">−</button><input type="number" value="{{ t['cols'] }}" min="1" max="30" data-f="cols"><button type="button" data-step="1" aria-label="Une colonne de plus">+</button></span></label>
+        <span class="rg-tray__x">×</span>
+        <label class="rg-dim"><span>Lignes</span><span class="rg-stepper"><button type="button" data-step="-1" aria-label="Une ligne de moins">−</button><input type="number" value="{{ t['rows'] }}" min="1" max="30" data-f="rows"><button type="button" data-step="1" aria-label="Une ligne de plus">+</button></span></label>
+        <span class="rg-tray__total mono" data-tray-total>= {{ t['cols'] * t['rows'] }} cases</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="rg-panel__foot">
+    <button class="btn btn--ghost btn--sm" type="button" data-rg-manage-add><svg class="icon"><use href="#i-plus"/></svg> Ajouter un plateau</button>
+    <button class="btn btn--sm" type="button" data-rg-manage-apply>Appliquer</button>
+  </div>
+</div>
+
+{# ───────── Panneau « Gérer les meubles » ───────── #}
+<div class="rg-panel-overlay" data-rg-furn-overlay hidden></div>
+<div class="rg-panel" data-rg-furn-panel hidden>
+  <div class="rg-panel__head">
+    <span class="rg-panel__title"><svg class="icon"><use href="#i-box"/></svg> Gérer les meubles</span>
+    <button class="iconbtn" type="button" data-rg-furn-close aria-label="Fermer">✕</button>
+  </div>
+  <p class="rg-panel__hint">Le préfixe précède le nom des cases (<span class="mono">ALX-D7</span>) partout dans StockElec : fiche, copilote, étiquettes. Supprimer un meuble supprime ses plateaux ; ses composants repassent « à ranger ».<br>
+    💡 Ajoute l'IP de l'ESP32 (WLED) d'un meuble pour allumer ses tiroirs et ses cases : la LED de façade de chaque tiroir (GPIO 1), une LED sous chaque case, en serpentin depuis le fond (GPIO 2). Sans IP, pas de LED.</p>
+  <div class="rg-panel__body" data-rg-furn-list>
+    {% for s in storages %}
+    <div class="rg-panel__row rg-panel__row--furn" data-furn-row data-furn-id="{{ s['id'] }}">
+      <select class="rg-panel__icon" data-f="icon" aria-label="Icône">{% for i in icons %}<option {{ 'selected' if i == s['icon'] }}>{{ i }}</option>{% endfor %}</select>
+      <input type="text" class="rg-panel__name" value="{{ s['name'] }}" placeholder="Nom" maxlength="40" data-f="name">
+      <input type="text" class="rg-panel__code mono" value="{{ s['prefix'] }}" placeholder="PRÉ" maxlength="4" data-f="prefix" title="Préfixe des cases (lettres ou chiffres, 4 au plus)">
+      <span class="sub mono">{{ storage_stats[s['id']].trays }} pl.</span>
+      <button class="iconbtn rg-panel__del" type="button" data-furn-remove title="Supprimer"><svg class="icon"><use href="#i-trash"/></svg></button>
+      <span class="rg-panel__led" title="LED du meuble">💡</span>
+      <input type="text" class="rg-panel__ip mono" value="{{ s['led_ip'] }}" placeholder="💡 IP de l'ESP32 pour les LED (facultatif)" maxlength="80" data-f="led_ip" autocomplete="off" spellcheck="false">
+      <span class="rg-panel__ledinfo" data-furn-led></span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="rg-panel__foot">
+    <span class="rg-panel__err" data-rg-furn-err></span>
+    <button class="btn btn--ghost btn--sm" type="button" data-rg-furn-add><svg class="icon"><use href="#i-plus"/></svg> Ajouter un meuble</button>
+    <button class="btn btn--sm" type="button" data-rg-furn-apply>Appliquer</button>
+  </div>
+</div>
+
+<script type="application/json" data-rg-payload>
+{
+  "indexUrl": "{{ url_for('rangement.index') }}",
+  "storagesUrl": {{ url_for('rangement.storages_apply') | tojson }},
+  "icons": {{ icons | tojson }},
+  "elsewhere": {{ elsewhere | tojson }},
+  "saveUrl": "{{ url_for('rangement.save') }}",
+  "applyUrl": "{{ url_for('rangement.trays_apply') }}",
+  "storageId": {{ storage['id'] | tojson }},
+  "active": {{ active | tojson }},
+  "assignments": {{ assignments | tojson }},
+  "sizes": {{ sizes | tojson }},
+  "palette": {{ palette | tojson }},
+  "usage": {{ usage | tojson }},
+  "projects": {{ projects | tojson }},
+  "ledOn": {{ 'true' if led_on else 'false' }},
+  "infoUrl": "{{ url_for('rangement.component_info', component_id=0) }}",
+  "bench": {{ bench | tojson }},
+  "storageName": {{ storage['name'] | tojson }},
+  "chaseUrl": "{{ url_for('leds.chase', storage_id=storage['id']) if led_on else '' }}"
+}
+</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendor/html2canvas.min.js') }}"></script>
+{% endblock %}

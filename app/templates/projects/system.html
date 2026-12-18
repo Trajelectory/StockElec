@@ -1,0 +1,241 @@
+{% extends 'base.html' %}
+{% block title %}{{ s['name'] }} · Projets · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+{% macro money(v) %}{{ '%.2f'|format(v)|replace('.', ',') }} €{% endmacro %}
+{% macro meter(ok, tot) -%}
+  {%- set t = tot or 1 -%}
+  <span class="pjl-meter"><i class="is-ok" style="width: {{ 100 * ok / t }}%"></i><i class="is-bad" style="width: {{ 100 - 100 * ok / t if tot else 0 }}%"></i></span>
+{%- endmacro %}
+{% block content %}
+{% set main_cover = main and covers.get(main['id']) %}
+<div class="pjd sys" data-sys data-sid="{{ s['id'] }}" data-tab="{{ tab }}"
+     data-base="{{ url_for('systems.new')[:-3] }}{{ s['id'] }}">
+
+  {# ───────── En-tête ───────── #}
+  <section class="pjd-hero">
+    <div class="pjd-cover">
+      {% if main_cover %}<img class="sys-cover-img" src="{{ url_for('projects.cover', project_id=main['id']) }}" alt="">
+      {% else %}<span class="pjl-pcb" style="--h: {{ (s['id'] * 47) % 360 }}"><i></i><i></i><i></i><i></i></span>{% endif %}
+      <span class="pjd-cover__more">{{ boards|length }} carte{{ 's' if boards|length > 1 }}</span>
+    </div>
+    <div class="pjd-hero__main">
+      <a class="pjd-back" href="{{ url_for('projects.index') }}"><svg class="icon"><use href="#i-arrow-left"/></svg> Projets</a>
+      <div class="pjd-title"><h1>{{ s['name'] }}</h1><span class="sys-tag"><svg class="icon"><use href="#i-board"/></svg>Multi-cartes</span></div>
+      {% if s['description'] %}<p class="pjd-desc">{{ s['description'] }}</p>{% endif %}
+      <div class="sys-prog">
+        {% for st in ['validated', 'testing', 'assembled', 'ordered', 'wip', 'idea', 'failed', 'archived'] if m.status_counts.get(st) %}
+        {% set k = m.status_counts[st] %}<span style="--st: {{ colors[st] }}"><i></i>{{ k }} {{ status_names[st]|lower }}{{ 's' if k > 1 and st != 'wip' }}</span>
+        {% else %}<span>Aucune carte pour l'instant</span>{% endfor %}
+      </div>
+    </div>
+    <div class="pjd-hero__acts">
+      <span class="pjd-hero__row">
+        <button class="btn btn--sm" type="button" data-sys-go="cartes" data-sys-focus="build"><svg class="icon"><use href="#i-box"/></svg> Fabriquer…</button>
+        <span class="pjd-hero__sep" aria-hidden="true"></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-sys-go="cartes" data-sys-focus="add"><svg class="icon"><use href="#i-plus"/></svg> Ajouter une carte</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-sys-toggle="edit"><svg class="icon"><use href="#i-edit"/></svg> Modifier</button>
+        <form method="post" action="{{ url_for('systems.delete', sid=s['id']) }}" data-confirm="Supprimer le projet multi-cartes « {{ s['name']|e }} » ? Les cartes ne sont pas supprimées : elles redeviennent des projets indépendants.">
+          <button class="iconbtn iconbtn--danger" type="submit" aria-label="Supprimer" title="Supprimer le regroupement"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </form>
+      </span>
+    </div>
+  </section>
+  <form class="sys-edit" method="post" action="{{ url_for('systems.edit', sid=s['id']) }}" data-sys-panel="edit" hidden>
+    <label>Nom <input name="name" value="{{ s['name'] }}" required></label>
+    <label class="sys-edit__wide">Description <input name="description" value="{{ s['description'] or '' }}"></label>
+    <button class="btn btn--sm" type="submit">Enregistrer</button>
+  </form>
+
+  {# ───────── Chiffres clés ───────── #}
+  <section class="pjd-kpis">
+    <div class="pjd-kpi"><span class="pjl-lbl">Systèmes réalisables</span>
+      <span class="pjd-kpi__v"><b class="mono {{ 'is-ok' if m.buildable else 'is-bad' }}">{{ m.buildable }}</b><span>{% if m.buildable %}avec le stock actuel{% elif m.lines %}il manque {{ m.missing }} référence{{ 's' if m.missing > 1 }}{% else %}aucune BOM{% endif %}</span></span></div>
+    <div class="pjd-kpi"><span class="pjl-lbl">Coût par système</span>
+      <span class="pjd-kpi__v"><b class="mono">{{ money(m.cost) }}</b><span>{{ m.boards }} carte{{ 's' if m.boards > 1 }}, hors PCB</span></span></div>
+    <div class="pjd-kpi"><span class="pjl-lbl">Nomenclature du système</span>
+      <span class="pjd-kpi__v"><b class="mono">{{ m.lines }}</b><span>ligne{{ 's' if m.lines > 1 }} · {{ m.shared }} partagée{{ 's' if m.shared > 1 }} entre cartes</span></span></div>
+    <div class="pjd-kpi"><span class="pjl-lbl">Liaisons entre cartes</span>
+      <span class="pjd-kpi__v">{% if m.links %}<b class="mono {{ 'is-bad' if m.links_bad else ('is-warn' if m.links_warn else 'is-ok') }}">{{ m.links_ok }} / {{ m.links }}</b><span>conformes{% if m.links_bad %} · {{ m.links_bad }} erreur{{ 's' if m.links_bad > 1 }}{% endif %}{% if m.links_warn %} · {{ m.links_warn }} à voir{% endif %}</span>{% else %}<b class="pjd-kpi__txt">Aucune</b><span>déclare les connecteurs</span>{% endif %}</span></div>
+  </section>
+
+  <section class="pjd-main">
+    <div class="pjd-tabs" role="tablist">
+      <button class="pjd-tab" type="button" data-sys-tab="cartes">Cartes <b>{{ boards|length }}</b></button>
+      <button class="pjd-tab" type="button" data-sys-tab="bom">Nomenclature du système <b>{{ m.lines }}</b></button>
+      <button class="pjd-tab" type="button" data-sys-tab="liaisons">Liaisons <b>{{ links|length }}</b></button>
+      <button class="pjd-tab" type="button" data-sys-tab="journal">Journal <b>{{ events|length }}</b></button>
+    </div>
+
+    {# ───────── Cartes ───────── #}
+    <div class="sys-pane" data-sys-pane="cartes">
+      <div class="sys-grid2">
+        <div class="sys-box">
+          <p class="sys-h">Comment les cartes s'assemblent <span>clic sur une liaison → détail broche à broche</span></p>
+          <svg class="sys-diagram" data-sys-diagram></svg>
+          {% if not links %}<p class="sys-note">Le schéma se complète quand tu déclares les liaisons (onglet Liaisons).</p>{% endif %}
+        </div>
+        <div class="sys-box sys-box--flush">
+          <p class="sys-h">Les cartes</p>
+          {% if boards %}
+          <div class="sys-tablewrap"><table class="sys-t">
+            <tr><th>Carte</th><th>Rôle</th><th class="r">Qté</th><th>Statut</th><th>Stock</th><th>Testée avec</th><th></th></tr>
+            {% for b in boards %}{% set bm = m.per_board[b['id']] %}
+            <tr>
+              <td><a class="sys-board" href="{{ url_for('projects.detail', project_id=b['id']) }}">
+                {% if covers[b['id']] %}<img class="sys-thumb" src="{{ url_for('projects.cover', project_id=b['id']) }}" alt="">{% else %}<span class="sys-thumb" style="--h: {{ (b['id'] * 47) % 360 }}"></span>{% endif %}
+                <span><b>{{ b['name'] }}</b>{% if b['revision'] %} <span class="mono sys-chip">{{ b['revision'] }}</span>{% endif %}</span></a></td>
+              <td><select class="sys-sel" data-sys-board="{{ b['id'] }}" data-field="role">{% for v, l in roles %}<option value="{{ v }}" {{ 'selected' if (b['board_role'] or 'ext') == v }}>{{ l }}</option>{% endfor %}</select></td>
+              <td class="r"><input class="sys-inp" type="number" min="1" value="{{ b['board_qty'] or 1 }}" data-sys-board="{{ b['id'] }}" data-field="qty"></td>
+              <td><span class="sys-st" style="--st: {{ colors[b['status']] }}"><i></i>{{ status_names[b['status']] }}</span></td>
+              <td>{% if bm.lines %}<span class="mono {{ 'is-ok' if bm.ok == bm.lines }}">{{ bm.ok }}/{{ bm.lines }}</span>{% else %}<span class="sys-dim">pas de BOM</span>{% endif %}</td>
+              <td class="sys-tested {{ 'is-warn' if bad.get(b['id']) }}">{{ (good.get(b['id']) or [])|join(', ') or '—' }}{% if bad.get(b['id']) %} ⚠{% endif %}</td>
+              <td class="r"><form method="post" action="{{ url_for('systems.remove_board', sid=s['id'], pid=b['id']) }}" data-confirm="Retirer « {{ b['name']|e }} » du projet ? Elle redevient un projet indépendant (rien n'est supprimé).">
+                <button class="iconbtn" type="submit" title="Retirer du projet" aria-label="Retirer {{ b['name'] }}"><svg class="icon"><use href="#i-x"/></svg></button></form></td>
+            </tr>
+            {% endfor %}
+          </table></div>
+          {% else %}<p class="sys-note" style="padding: 0 14px 14px">Ajoute la carte principale puis ses extensions.</p>{% endif %}
+        </div>
+      </div>
+
+      <div class="sys-grid2" style="margin-top: 16px">
+        <form class="sys-box" method="post" action="{{ url_for('systems.build', sid=s['id']) }}" data-sys-panel-focus="build"
+              data-confirm="Décrémenter le stock pour les cartes cochées ?">
+          <p class="sys-h">Fabriquer</p>
+          <div class="sys-row">
+            <span>Systèmes</span><input class="sys-inp" type="number" name="n" min="1" value="1">
+            <span class="sys-dim">cartes :</span>
+            {% for b in boards %}<label class="sys-check"><input type="checkbox" name="boards" value="{{ b['id'] }}" {{ '' if b['status'] in ('validated', 'archived') else 'checked' }}>{{ b['name'] }}{% if (b['board_qty'] or 1) > 1 %} ×{{ b['board_qty'] }}{% endif %}</label>{% endfor %}
+          </div>
+          <div class="sys-row" style="margin-top:10px"><button class="btn btn--sm" type="submit">Décrémenter le stock</button></div>
+          <p class="sys-note">Tout ou rien : si une pièce manque, rien n'est décrémenté. La fabrication est notée dans le journal de chaque carte et du système. Les cartes validées sont décochées par défaut (déjà montées).</p>
+        </form>
+        <form class="sys-box" method="post" action="{{ url_for('systems.add_board', sid=s['id']) }}" data-sys-panel-focus="add">
+          <p class="sys-h">Ajouter une carte</p>
+          <div class="sys-row">
+            <select class="sys-sel" name="project_id"><option value="">Nouvelle carte…</option>{% for p in others %}<option value="{{ p['id'] }}">{{ p['name'] }}{{ ' · ' ~ p['revision'] if p['revision'] }}</option>{% endfor %}</select>
+            <input class="sys-text" name="new_name" placeholder="Nom de la nouvelle carte">
+          </div>
+          <div class="sys-row" style="margin-top:8px">
+            <select class="sys-sel" name="role">{% for v, l in roles %}<option value="{{ v }}" {{ 'selected' if v == ('ext' if boards else 'main') }}>{{ l }}</option>{% endfor %}</select>
+            <span class="sys-dim">qté par système</span><input class="sys-inp" type="number" name="qty" min="1" value="1">
+            <button class="btn btn--sm" type="submit">Ajouter</button>
+          </div>
+          <p class="sys-note">Une carte de ton dossier KiCad pas encore importée ? Le scan des <a href="{{ url_for('kicad_scan.page') }}">projets KiCad</a> propose de regrouper les cartes d'un même dossier.</p>
+        </form>
+      </div>
+    </div>
+
+    {# ───────── Nomenclature du système ───────── #}
+    <div class="sys-pane" data-sys-pane="bom" hidden>
+      <form class="pjd-bar" method="get" action="{{ url_for('projects.detail', project_id=s['id']) }}" data-sys-bomform>
+        <input type="hidden" name="tab" value="bom">
+        <span>Pour</span><input class="sys-inp" type="number" name="n" min="1" value="{{ n }}"><span>système{{ 's' if n > 1 }}</span>
+        <span class="pjl-seg"><button type="button" class="is-on" data-sys-bomview="comp">Par composant</button><button type="button" data-sys-bomview="board">Par carte</button></span>
+        <span class="sys-dim">Exclure (déjà montées) :</span>
+        {% for b in boards %}<label class="sys-check"><input type="checkbox" name="x" value="{{ b['id'] }}" {{ 'checked' if b['id'] in exclude }}>{{ b['name'] }}</label>{% endfor %}
+        <label class="sys-check"><input type="checkbox" data-sys-onlyshort>Manquants seulement</label>
+        <span class="pjd-bar__right">
+          <a class="btn btn--ghost btn--sm" href="{{ url_for('systems.bom_csv', sid=s['id'], n=n, x=exclude|list) }}">Exporter CSV</a>
+          <a class="btn btn--sm" href="{{ url_for('systems.shortage_csv', sid=s['id'], n=n, x=exclude|list) }}">Panier LCSC des manques ({{ money(short_cost) }})</a>
+        </span>
+      </form>
+      {% if lines %}
+      <div class="pjd-bomwrap" data-sys-bom="comp">
+      <table class="pjd-bom">
+        <tr><th>Composant</th><th>Utilisé sur</th><th class="ta-r">Par système</th><th class="ta-r">Besoin ×{{ n }}</th><th class="ta-r">Stock</th><th>État</th></tr>
+        {% for l in lines %}
+        <tr class="pjd-line {{ 'is-todo' if l.state != 'ok' }}" data-state="{{ l.state }}">
+          <td class="pjd-line__name">{% if l.cid %}<a href="{{ url_for('stock.detail', component_id=l.cid) }}">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}<br><span class="mono sys-dim" style="font-size:11px">{{ l.ref }}</span></td>
+          <td>{% for u in l.uses %}<a class="sys-chip" href="{{ url_for('projects.detail', project_id=u.pid) }}">{{ u.board }} <b>×{{ u.qty }}</b></a>{% endfor %}</td>
+          <td class="ta-r mono">{{ l.per }}</td><td class="ta-r mono pjd-line__need">{{ l.need }}</td>
+          <td class="ta-r mono">{{ '—' if l.stock is none else l.stock }}</td>
+          <td>{% if l.state == 'ok' %}<span class="pjd-pill is-ok">OK</span>{% elif l.state == 'low' %}<span class="pjd-pill is-low">manque {{ l.short }}</span>{% elif l.state == 'out' %}<span class="pjd-pill is-bad">absent</span>{% else %}<span class="pjd-pill is-bad">non relié</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      </div>
+      <div class="pjd-bomwrap" data-sys-bom="board" hidden>
+      <table class="pjd-bom">
+        <tr><th>Composant</th><th class="ta-r">Qté</th><th class="ta-r">Stock</th><th>État</th></tr>
+        {% for b in boards if b['id'] not in exclude %}
+        <tr class="pjd-bom__group"><td colspan="4">{{ b['name'] }} <span class="mono">×{{ (b['board_qty'] or 1) * n }}</span></td></tr>
+        {% for l in lines %}{% for u in l.uses if u.pid == b['id'] %}
+        <tr class="pjd-line {{ 'is-todo' if l.state != 'ok' }}" data-state="{{ l.state }}"><td class="pjd-line__name">{{ l.name }}{% if l.shared %} <span class="sys-chip">partagé</span>{% endif %}</td>
+          <td class="ta-r mono">{{ u.qty * n }}</td><td class="ta-r mono">{{ '—' if l.stock is none else l.stock }}</td>
+          <td>{% if l.state == 'ok' %}<span class="pjd-pill is-ok">OK</span>{% elif l.state == 'unlinked' %}<span class="pjd-pill is-bad">non relié</span>{% else %}<span class="pjd-pill {{ 'is-low' if l.state == 'low' else 'is-bad' }}">manque {{ l.short }} (total)</span>{% endif %}</td></tr>
+        {% endfor %}{% endfor %}
+        {% endfor %}
+      </table>
+      </div>
+      <div class="pjd-bar sys-bomfoot">
+        <span><b>{{ lines|length }}</b> lignes · <b>{{ m.shared }}</b> composants communs à plusieurs cartes (une ligne chacun){% for b in boards if (b['board_qty'] or 1) > 1 %} · {{ b['name'] }} compté ×{{ b['board_qty'] }} par système{% endfor %}</span>
+        <span class="pjd-bar__right">
+          <span>Coût pour {{ n }} système{{ 's' if n > 1 }} : <b class="mono">{{ money(cost_n) }}</b></span>
+          <form method="post" action="{{ url_for('systems.reserve', sid=s['id']) }}"><input type="hidden" name="n" value="{{ n }}"><input type="hidden" name="on" value="1"><button class="btn btn--ghost btn--sm" type="submit">Réserver pour {{ n }}</button></form>
+          <form method="post" action="{{ url_for('systems.reserve', sid=s['id']) }}"><input type="hidden" name="n" value="{{ n }}"><input type="hidden" name="on" value="0"><button class="btn btn--ghost btn--sm" type="submit">Lever la réservation</button></form>
+        </span>
+      </div>
+      {% else %}<p class="sys-note" style="padding: 16px">Aucune ligne : les cartes n'ont pas encore de BOM (ou elles sont toutes exclues).</p>{% endif %}
+    </div>
+
+    {# ───────── Liaisons ───────── #}
+    <div class="sys-pane" data-sys-pane="liaisons" hidden>
+      {% if not cli %}<p class="sys-alert">kicad-cli introuvable : impossible de lire les schémas pour comparer les connecteurs. Règle son chemin dans le copilote KiCad.</p>{% endif %}
+      <div class="sys-links">
+        <div>
+          <p class="sys-h">{{ links|length }} liaison{{ 's' if links|length != 1 }}
+            <span><button class="sys-linkbtn" type="button" data-sys-toggle="declare">+ Déclarer</button> · <button class="sys-linkbtn" type="button" data-sys-suggest>Proposer</button></span></p>
+          <form class="sys-declare" data-sys-panel="declare" data-sys-declare hidden>
+            {% for side in ['a', 'b'] %}
+            <div class="sys-row"><b class="sys-dim">{{ 'Carte' if side == 'a' else 'Branchée sur' }}</b>
+              <select class="sys-sel" name="{{ side }}" data-sys-conn-board="{{ side }}"><option value="">—</option>{% for b in boards %}<option value="{{ b['id'] }}">{{ b['name'] }}</option>{% endfor %}</select>
+              <select class="sys-sel" name="{{ side }}_ref" data-sys-conn-ref="{{ side }}"><option value="">connecteur</option></select></div>
+            {% endfor %}
+            <label class="sys-check"><input type="checkbox" name="mirror"> 2ᵉ carte montée retournée / reliée par une nappe (miroir)</label>
+            <div class="sys-row"><button class="btn btn--sm" type="submit">Déclarer et vérifier</button><span class="sys-dim" data-sys-declare-msg></span></div>
+          </form>
+          <div class="sys-suggest" data-sys-suggestions hidden></div>
+          <div class="sys-pairs">
+            {% for l in links %}
+            <button class="sys-pair" type="button" data-sys-link="{{ l['id'] }}" data-state="{{ l['last_state'] }}">
+              <span class="sys-pair__ic">{{ {'ok': '✓', 'bad': '⚠', 'warn': '⚠', 'err': '!'}.get(l['last_state'], '·') }}</span>
+              <span><b>{{ l['a_name'] }} {{ l['a_ref'] }}</b> ↔ <b>{{ l['b_name'] }} {{ l['b_ref'] }}</b>
+                <small>{{ l['last_text'] or 'pas encore vérifiée' }}{% if l['mirror'] %} · miroir{% endif %}</small></span>
+              <span class="sys-dim">›</span>
+            </button>
+            {% else %}<p class="sys-note">Aucune liaison. « Proposer » cherche les connecteurs qui ont le même brochage et les mêmes noms de signaux sur deux cartes.</p>{% endfor %}
+          </div>
+        </div>
+        <div class="sys-box sys-detail" data-sys-detail>
+          <p class="sys-note" style="padding: 20px">{% if links %}Choisis une liaison pour voir la comparaison broche à broche.{% else %}La comparaison broche à broche s'affichera ici.{% endif %}</p>
+        </div>
+      </div>
+
+      {% if matrix and matrix.cols %}
+      <div class="sys-box" style="margin-top: 16px">
+        <p class="sys-h">Révisions testées ensemble <span>montées (bouton dans le détail d'une liaison), ou liaisons conformes au contrôle</span></p>
+        <div class="sys-tablewrap"><table class="sys-t sys-matrix">
+          <tr><th>{{ main['name'] }}</th>{% for c in matrix.cols %}<th>{{ c['name'] }}{% if c['revision'] %} <span class="mono sys-dim">{{ c['revision'] }}</span>{% endif %}</th>{% endfor %}</tr>
+          {% for rv in matrix.revs %}
+          <tr><td><b>{{ rv or 'sans rév.' }}</b>{% if loop.first %} <span class="sys-dim">actuelle</span>{% endif %}</td>
+            {% for c in matrix.cols %}{% set cell = matrix.cells.get((rv, c['id'])) %}
+            <td>{% for e in cell or [] %}<span class="sys-cmp sys-cmp--{{ e.state }}" title="{{ e.note }}">{{ {'mounted': '✓ montée', 'ok': '✓ liaisons OK', 'bad': '✗ ' ~ e.note.split(' : ')[-1]}.get(e.state) }}{% if e.rev != (c['revision'] or '') %} <span class="mono">({{ e.rev or 'sans rév.' }})</span>{% endif %}</span>{% else %}<span class="sys-dim">—</span>{% endfor %}</td>
+            {% endfor %}</tr>
+          {% endfor %}
+        </table></div>
+      </div>
+      {% endif %}
+    </div>
+
+    {# ───────── Journal ───────── #}
+    <div class="sys-pane" data-sys-pane="journal" hidden>
+      <ul class="sys-journal">
+        {% for e in events %}<li><span class="mono sys-dim">{{ e['created_at'][8:10] }}/{{ e['created_at'][5:7] }} {{ e['created_at'][11:16] }}</span> {{ e['message'] }}</li>
+        {% else %}<li class="sys-dim">Rien pour l'instant.</li>{% endfor %}
+      </ul>
+    </div>
+  </section>
+  <script type="application/json" data-sys-data>{{ diagram|tojson }}</script>
+</div>
+{% endblock %}

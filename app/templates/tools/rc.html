@@ -1,0 +1,46 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    {{ modes([('calc', 'Calculer la fréquence'), ('find', 'Trouver R et C')]) }}
+    <div class="tl-fields tl-fields--2" data-when="calc">
+      {{ field('r', 'Résistance R', '10k', 'Ω') }}
+      {{ field('c', 'Condensateur C', '100n', 'F') }}
+    </div>
+    <div class="tl-fields tl-fields--2" data-when="find" hidden>
+      {{ field('f', 'Fréquence de coupure voulue', '1k', 'Hz') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Fréquence de coupure') }}
+      {{ res('tau', 'Constante de temps τ = RC') }}
+      {{ res('third', 'Atténuation') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <div class="tl-modes tl-modes--sm" role="tablist" aria-label="Type de filtre">
+      <button type="button" class="is-on" data-kind="lp">Passe-bas</button><button type="button" data-kind="hp">Passe-haut</button>
+    </div>
+    <svg viewBox="0 0 220 130" class="tl-svg" aria-hidden="true" data-svg="lp">
+      <g class="tl-svg__wire"><path d="M10 40h40M90 40h80M130 40v22M130 76v34M10 110h160"/></g>
+      <g class="tl-svg__part"><rect x="50" y="30" width="40" height="20"/><path d="M114 62h32M114 76h32"/></g>
+      <circle cx="170" cy="40" r="3.5" class="tl-svg__node"/>
+      <text x="62" y="22">R</text><text x="152" y="74">C</text><text x="4" y="32">in</text><text x="176" y="44" class="tl-svg__accent">out</text>
+    </svg>
+    <svg viewBox="0 0 220 130" class="tl-svg" aria-hidden="true" data-svg="hp" hidden>
+      <g class="tl-svg__wire"><path d="M10 40h44M68 40h102M130 40v20M130 100v10M10 110h160"/></g>
+      <g class="tl-svg__part"><path d="M54 24v32M68 24v32"/><rect x="120" y="60" width="20" height="40"/></g>
+      <circle cx="170" cy="40" r="3.5" class="tl-svg__node"/>
+      <text x="56" y="18">C</text><text x="148" y="84">R</text><text x="4" y="32">in</text><text x="176" y="44" class="tl-svg__accent">out</text>
+    </svg>
+    <span class="tl-formula">fc = 1 / (2π × R × C)</span>
+    <span class="tl-muted">Au-delà de fc (passe-bas) ou en dessous (passe-haut), le signal perd 20 dB par décade. L'impédance de ce qui est branché en sortie doit rester grande devant R.</span>
+  </div>
+</div>
+
+<div class="tl-card tl-card--flush" data-when="find" hidden>
+  <div class="tl-card__head"><b>Avec ce que tu as en stock</b><span class="tl-muted" data-stock-note>les 5 couples les plus proches</span></div>
+  <div class="tl-row tl-row--pairs tl-row--head"><span>R</span><span>C</span><span>fc obtenue</span><span>Écart</span></div>
+  <div data-pairs><p class="tl-empty">Chargement du stock…</p></div>
+</div>
+{% endblock %}

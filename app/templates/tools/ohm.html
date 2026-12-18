@@ -1,0 +1,22 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    <span class="tl-muted">Remplis deux champs : les deux autres se calculent et s'affichent en couleur. Tu peux écrire 4k7, 20m (20 mA), 0,25…</span>
+    <div class="tl-fields tl-fields--2 tl-ohm">
+      {{ field('u', 'Tension U', '12', 'V') }}
+      {{ field('i', 'Courant I', '', 'A') }}
+      {{ field('r', 'Résistance R', '1k', 'Ω') }}
+      {{ field('p', 'Puissance P', '', 'W') }}
+    </div>
+    <div class="tl-ohm__foot"><span class="tl-muted" data-ohm-msg></span><button type="button" class="btn btn--ghost btn--sm" data-ohm-reset>Effacer</button></div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <div class="tl-ohm__wheel">
+      <span><b>U</b> = R × I</span><span><b>I</b> = U / R</span><span><b>R</b> = U / I</span><span><b>P</b> = U × I</span>
+      <span><b>P</b> = R × I²</span><span><b>P</b> = U² / R</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

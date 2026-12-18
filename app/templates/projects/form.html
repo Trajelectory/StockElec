@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Modifier' if project else 'Nouveau projet' }} · {{ app_name }}{% endblock %}
+{% block content %}
+<a class="backlink" href="{{ url_for('projects.index') if not project else url_for('projects.detail', project_id=project['id']) }}">
+  <svg class="icon"><use href="#i-arrow-left"/></svg> Retour
+</a>
+<div class="form-page">
+  <h1 class="page-title">{{ 'Modifier le projet' if project else 'Nouveau projet' }}</h1>
+  <form method="post" action="{{ url_for('projects.edit', project_id=project['id']) if project else url_for('projects.new') }}">
+    <div class="cfg-card">
+      <div class="ff"><label class="ff__lbl">Nom</label><input class="cfg-input" name="name" value="{{ project['name'] if project else '' }}" required></div>
+      <div class="ff ff--row">
+        <div><label class="ff__lbl">Révision</label><input class="cfg-input mono" name="revision" value="{{ project['revision'] if project else '' }}" placeholder="v1"></div>
+        <div><label class="ff__lbl">Statut</label>
+          <select class="cfg-input" name="status">
+            {% for val, lbl in statuses %}<option value="{{ val }}" {{ 'selected' if project and project['status'] == val }}>{{ lbl }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="ff"><label class="ff__lbl">Description</label><input class="cfg-input" name="description" value="{{ project['description'] if project else '' }}"></div>
+      <div class="ff ff--row">
+        <div><label class="ff__lbl">Lien repo / KiCad</label><input class="cfg-input" name="repo_url" value="{{ project['repo_url'] if project else '' }}" placeholder="https://…"></div>
+        <div><label class="ff__lbl">Lien commande (JLCPCB…)</label><input class="cfg-input" name="order_url" value="{{ project['order_url'] if project else '' }}" placeholder="https://…"></div>
+      </div>
+      <div class="ff ff--row">
+        <div><label class="ff__lbl">N° de commande</label><input class="cfg-input mono" name="order_number" value="{{ project['order_number'] if project else '' }}" placeholder="W2026071420387002"></div>
+        <div><label class="ff__lbl">N° de suivi</label><input class="cfg-input mono" name="tracking_number" value="{{ project['tracking_number'] if project else '' }}" placeholder="Colis / transporteur"></div>
+      </div>
+      <div class="ff"><label class="ff__lbl">Notes</label><textarea class="cfg-input" name="notes" rows="4">{{ project['notes'] if project else '' }}</textarea></div>
+    </div>
+    <div class="form-page__actions">
+      <button class="btn" type="submit"><svg class="icon"><use href="#i-check"/></svg> {{ 'Enregistrer' if project else 'Créer le projet' }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

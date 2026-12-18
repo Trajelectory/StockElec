@@ -1,0 +1,14 @@
+{# Nœud de l'arbre des catégories pour le sélecteur [data-treesel] (tree-select.js). #}
+{% macro catnode(node, current_id) %}
+<div class="tnode">
+  <div class="tnode__row">
+    {% if node.children %}<button type="button" class="tnode__toggle" data-tnode-toggle aria-label="Déplier"></button>
+    {% else %}<span class="tnode__spacer"></span>{% endif %}
+    <button type="button" class="treesel__opt {{ 'is-active' if node.id == current_id }}" data-treesel-opt data-id="{{ node.id }}" data-path="{{ node.full_path }}">
+      <svg class="icon treesel__ico"><use href="#i-{{ node.name|caticon }}"/></svg>
+      {{ node.name }}{% if node.n %} <span class="tnode__n">{{ node.n }}</span>{% endif %}
+    </button>
+  </div>
+  {% if node.children %}<div class="tnode__kids" hidden>{% for k in node.children %}{{ catnode(k, current_id) }}{% endfor %}</div>{% endif %}
+</div>
+{% endmacro %}

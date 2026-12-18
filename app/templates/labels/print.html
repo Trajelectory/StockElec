@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}Imprimer des étiquettes · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+{% block content %}
+<div class="lp" data-lp>
+  <div class="lb-head">
+    <a class="lb-ib lb-ib--b" href="{{ url_for('labels.index') }}" aria-label="Retour aux étiquettes" title="Retour aux étiquettes"><svg class="icon"><use href="#i-arrow-left"/></svg></a>
+    <h1 class="lb-title">Imprimer des étiquettes</h1>
+    <span class="lb-stats" data-lp-summary></span>
+    <span class="lb-head__right">
+      <button class="btn btn--sm" type="button" data-lp-print disabled><svg class="icon"><use href="#i-file"/></svg> <span data-lp-print-lbl>Imprimer</span></button>
+    </span>
+  </div>
+
+  <div class="lp-body">
+    <aside class="lp-side">
+      <div class="lb-panel">
+        <span class="lb-lbl">Modèle</span>
+        <div class="lp-model">
+          <span class="lp-model__thumb" data-lp-model-thumb></span>
+          <span class="lp-model__pick">
+            <select data-lp-model aria-label="Modèle d'étiquette">
+              <optgroup label="Face avant · le format suit la largeur du bac">
+                <option value="auto:29" {{ 'selected' if auto_model == 'auto:29' }}>Face avant · selon la largeur (ruban 29)</option>
+                <option value="auto:12" {{ 'selected' if auto_model == 'auto:12' }}>Face avant · selon la largeur (bande 12)</option>
+              </optgroup>
+              <optgroup label="Modèles">
+              {% for m in models %}<option value="{{ m.id }}" {{ 'selected' if m.id == model_id and not auto_model }}>{{ m.name }}</option>{% endfor %}
+              </optgroup>
+            </select>
+            <a class="lb-link" data-lp-model-edit href="#">Modifier ce modèle</a>
+          </span>
+        </div>
+        <div class="lp-hint" data-lp-hint hidden>
+          <span data-lp-hint-txt></span>
+          <button type="button" class="lp-hint__btn" data-lp-hint-go>Adapter à chaque bac</button>
+        </div>
+      </div>
+
+      <div class="lb-panel">
+        <span class="lb-lbl">Quoi imprimer</span>
+        <div class="le-seg le-seg--fill" role="group" aria-label="Source" data-lp-source>
+          <button type="button" data-v="tray">Un plateau</button>
+          <button type="button" data-v="ids">Une sélection</button>
+          <button type="button" data-v="new">Jamais imprimés</button>
+          <button type="button" data-v="facades">Façades</button>
+        </div>
+        <select data-lp-storage aria-label="Meuble" hidden>
+          {% for st in storages %}<option value="{{ st.id }}" {{ 'selected' if st.id|string == storage|string }}>{{ st.label }}</option>{% endfor %}
+        </select>
+        <select data-lp-tray aria-label="Plateau" hidden>
+          {% for t in trays %}<option value="{{ t.id }}" {{ 'selected' if t.id == tray }}>{{ t.label }} ({{ t.count }})</option>{% endfor %}
+        </select>
+        <div class="lp-search" data-lp-search hidden>
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input type="text" placeholder="Ajouter un composant (nom, réf. LCSC, MPN)…" autocomplete="off" data-lp-search-input aria-label="Ajouter un composant">
+          <div class="lp-search__pop" data-lp-search-pop hidden></div>
+        </div>
+        <div class="lp-list__head">
+          <label class="lp-check"><input type="checkbox" data-lp-all checked> <span data-lp-count></span></label>
+          <span class="lb-hint">copies</span>
+        </div>
+        <div class="lp-list" data-lp-list></div>
+      </div>
+
+      <div class="lb-panel">
+        <span class="lb-lbl">Support</span>
+        <div class="le-seg le-seg--fill" role="group" aria-label="Support" data-lp-media>
+          <button type="button" data-v="a4">Planche A4</button>
+          <button type="button" data-v="letter">Letter</button>
+          <button type="button" data-v="single">Une par page</button>
+        </div>
+        <div class="lp-row2" data-lp-sheet-opts>
+          <label>Marges <span class="lb-num"><input type="number" min="0" max="30" step="0.5" data-lp-opt="margin"><span>mm</span></span></label>
+          <label>Espacement <span class="lb-num"><input type="number" min="0" max="20" step="0.5" data-lp-opt="gap"><span>mm</span></span></label>
+        </div>
+        <label class="lp-toggle"><span>Traits de coupe</span><input type="checkbox" data-lp-opt="cut"></label>
+        <label class="lp-toggle"><span>Marquer comme imprimées</span><input type="checkbox" data-lp-opt="mark"></label>
+        <p class="lb-hint" data-lp-media-hint></p>
+      </div>
+    </aside>
+
+    <section class="lp-main">
+      <div class="lp-main__bar">
+        <button class="lb-ib lb-ib--b" type="button" data-lp-page="-1" aria-label="Planche précédente">‹</button>
+        <b data-lp-page-lbl></b>
+        <button class="lb-ib lb-ib--b" type="button" data-lp-page="1" aria-label="Planche suivante">›</button>
+        <span class="lb-hint mono" data-lp-grid-lbl></span>
+        <span class="lp-legend">
+          <span><i class="lp-legend__used"></i>Déjà utilisée</span>
+          <span><i class="lp-legend__todo"></i>À imprimer</span>
+          <span><i class="lp-legend__free"></i>Libre</span>
+        </span>
+      </div>
+      <div class="lp-stage" data-lp-stage><div class="lp-page-wrap" data-lp-preview></div></div>
+      <p class="lb-hint lp-start" data-lp-start></p>
+    </section>
+  </div>
+</div>
+
+<script type="application/json" data-lp-data>
+{
+  "models": {{ models | tojson }},
+  "modelId": {{ model_id | tojson }},
+  "source": {{ source | tojson }},
+  "ids": {{ ids | tojson }},
+  "tray": {{ tray | tojson }},
+  "componentsUrl": {{ url_for('labels.api_components') | tojson }},
+  "traysUrl": {{ url_for('labels.api_trays') | tojson }},
+  "facadeModel": {{ facade_model | tojson }},
+  "faceModels": {{ face_models | tojson }},
+  "stockUrl": {{ url_for('labels.api_stock') | tojson }},
+  "printedUrl": {{ url_for('labels.mark_printed') | tojson }}
+}
+</script>
+{% endblock %}

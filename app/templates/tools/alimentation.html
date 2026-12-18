@@ -1,0 +1,74 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, pkg3, sources %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    {{ modes([('lin', 'Régulateur linéaire'), ('buck', 'Abaisseur (buck)'), ('boost', 'Élévateur (boost)')]) }}
+    <div class="tl-fields tl-fields--3">
+      {{ field('vin', 'Tension d\'entrée', '12', 'V') }}
+      {{ field('vout', 'Tension de sortie', '5', 'V') }}
+      {{ field('iout', 'Courant de sortie', '300m', 'A') }}
+    </div>
+    <div class="tl-fields tl-fields--2" data-when="lin">
+      {{ field('rth', 'RθJA du boîtier', '50', '°C/W', 'dans la datasheet, avec ou sans dissipateur') }}
+      {{ field('ta', 'Température ambiante', '25', '°C') }}
+    </div>
+    <div class="tl-fields tl-fields--2" data-when="buck boost" hidden>
+      {{ field('eta', 'Rendement estimé', '85', '%', 'voir la courbe de rendement du circuit') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Puissance dissipée', 'tl-res--accent') }}
+      {{ res('second', 'Température de jonction') }}
+      {{ res('third', 'Rendement') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <span class="tl-formula" data-when="lin">P = (Vin − Vout) × I</span>
+    <span class="tl-formula" data-when="lin">Tj = Tambiante + P × RθJA</span>
+    <span class="tl-formula" data-when="buck" hidden>D ≈ Vout / Vin</span>
+    <span class="tl-formula" data-when="boost" hidden>D ≈ 1 − Vin / Vout</span>
+    <span class="tl-formula" data-when="buck boost" hidden>Iin ≈ Vout × Iout / (Vin × η)</span>
+    <span class="tl-muted" data-when="lin">Un régulateur linéaire « brûle » toute la différence de tension : son rendement ne dépasse jamais Vout / Vin. Au-delà d'environ 1 W, pense dissipateur ou convertisseur à découpage.</span>
+    <span class="tl-muted" data-when="buck boost" hidden>D est le rapport cyclique idéal (conduction continue, pertes négligées). Côté entrée, le courant suit la puissance : un boost 3,7 → 5 V à 1 A tire bien plus d'1 A sur la batterie.</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Trois régulateurs courants</h2>
+    <div class="fc-pkgs">
+      {{ pkg3('7805', 'TO-220', ['IN', 'GND', 'OUT'], 'GND') }}
+      {{ pkg3('LM317', 'TO-220', ['ADJ', 'OUT', 'IN'], 'OUT') }}
+      {{ pkg3('AMS1117', 'SOT-223', ['ADJ', 'OUT', 'IN'], 'OUT', 'broche 1 = GND sur les versions fixes') }}
+    </div>
+    <div class="fc-table fc-table--4">
+      <div class="fc-tr fc-th"><span></span><span>78xx (L7805)</span><span>LM317</span><span>AMS1117</span></div>
+      <div class="fc-tr"><span>Sortie</span><span>fixe (5 V pour le 7805)</span><span>réglable, 1,25 à 37 V</span><span>fixe (3,3 V…) ou ADJ</span></div>
+      <div class="fc-tr"><span>Chute minimale</span><span class="mono">≈ 2 V à 1 A</span><span>voir la courbe de la datasheet</span><span class="mono">1,1 V typ., 1,3 V max (0,8 A)</span></div>
+      <div class="fc-tr"><span>Entrée max</span><span class="mono">35 V</span><span class="mono">40 V au-dessus de Vout</span><span>selon le fabricant (15 à 30 V)</span></div>
+      <div class="fc-tr"><span>Courant</span><span class="mono">1,5 A</span><span class="mono">1,5 A</span><span class="mono">1 A</span></div>
+      <div class="fc-tr"><span>À savoir</span><span>la languette est à la masse</span><span>charge mini jusqu'à 10 mA ; languette = sortie</span><span>condensateur de sortie imposé ; languette = sortie</span></div>
+    </div>
+    {{ formula('LM317 : Vout = 1,25 V × (1 + R2 / R1) + Iadj × R2', 'Iadj ≈ 50 µA, souvent négligeable ; R1 entre OUT et ADJ, R2 entre ADJ et la masse') }}
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'La languette n\'est pas toujours à la masse') %}Sur le LM317 et l'AMS1117, la languette est reliée à la sortie : un dissipateur commun ou une pastille de cuivre reliée à la masse crée un court-circuit. Sur le 7805, elle est à la masse.{% endcall %}
+      {% call note('piege', 'L\'AMS1117 et son condensateur de sortie') %}Sa datasheet demande au moins 10 µF en tantale (ou 50 µF en chimique) avec une ESR maximale de 0,5 Ω pour rester stable. Les clones varient : vérifie la fiche du fabricant que tu achètes, certains acceptent mal les céramiques seules.{% endcall %}
+      {% call note('astuce', 'Découplage : au plus près de chaque broche d\'alimentation') %}Règle d'usage : un 100 nF céramique par broche d'alimentation de chaque circuit intégré, à quelques millimètres, plus un condensateur de 10 µF environ par zone de la carte. La distance compte plus que la valeur exacte.{% endcall %}
+      {% call note('info', 'Une diode d\'entrée contre les inversions') %}Une Schottky en série à l'entrée protège contre une alimentation branchée à l'envers, au prix d'environ 0,3 à 0,6 V de chute (voir VF de la diode au courant voulu).{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('ST L7805 — chute 2 V à 1 A, entrée 35 V ; brochage TO-220 IN / GND / OUT (languette à la masse)', 'https://wiki.adom.inc/ray/l7805cv-dg'),
+    ('ST LM317 — VREF 1,25 V, Iadj 50 µA, formule, 40 V, charge minimale 10 mA max', 'https://universal-solder.ca/downloads/LM317.pdf'),
+    ('TI LM317 — brochage TO-220 ADJ / OUT / IN, languette = sortie', 'https://wiki.adom.inc/ray/lm317'),
+    ('AMS1117 — chute 1,1 V typ. / 1,3 V max, brochage SOT-223', 'https://wiki.adom.inc/kyle/ams1117'),
+    ('AMS1117-3.3 (seconde source) — 10 µF tantale, ESR ≤ 0,5 Ω, entrée 30 V', 'https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8122/AMS11173.3SOT223.pdf'),
+  ]) }}
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{# Fiche du stock d'un PCB nu : colonne principale (la carte, les commandes, les révisions). #}
+{% set pj = pcb.project %}
+<section class="fv-card">
+  <div class="fv-card__head"><h2>La carte</h2><a class="fv-card__link" href="{{ url_for('projects.detail', project_id=pj['id']) }}">Ouvrir le projet →</a></div>
+  <div class="fv-pcb-board">
+    <div class="fv-pcb-render">
+      {% if pcb.cover %}<img src="{{ url_for('projects.cover', project_id=pj['id']) }}" alt="Rendu de la carte">
+      {% else %}<span class="fv-muted">Pas de rendu : il apparaît quand le projet a une couverture (aperçu 3D depuis le scan KiCad).</span>{% endif %}
+    </div>
+    <div>
+      <dl class="fv-pcb-facts">
+        <dt>Projet</dt><dd>{{ pj['name'] }}{% if pcb.system %} · {{ pcb.system['name'] }}{% endif %}</dd>
+        <dt>Révision</dt><dd class="mono">{{ pj['revision'] or '—' }}</dd>
+        {% if pcb.info and pcb.info.size %}<dt>Dimensions</dt><dd class="mono">{{ pcb.info.size[0]|string|replace('.', ',') }} × {{ pcb.info.size[1]|string|replace('.', ',') }} mm{% if pcb.info.copper %} · {{ pcb.info.copper }} couche{{ 's' if pcb.info.copper > 1 }}{% endif %}</dd>{% endif %}
+        <dt>Nomenclature</dt><dd>{% if pcb.lines %}{{ pcb.lines }} ligne{{ 's' if pcb.lines > 1 }}{% if pcb.summary %} · {{ pcb.summary }}{% endif %}{% else %}<span class="fv-muted">aucune</span>{% endif %}</dd>
+        {% if pj['kicad_sch'] %}<dt>Dossier KiCad</dt><dd class="mono fv-pcb-path" title="{{ pj['kicad_sch'] }}">…/{{ pj['kicad_sch'].replace('\\', '/').split('/')[-3:-1]|join('/') }}</dd>{% endif %}
+      </dl>
+      {% if pcb.files %}
+      <div class="fv-pcb-files">
+        {% for f in pcb.files %}
+        <a class="fv-pcb-file" href="{{ url_for('projects.download_file', project_id=pj['id'], file_id=f['id']) }}">
+          <span class="fv-pcb-ext mono">{{ f['filename'].rsplit('.', 1)[-1]|upper }}</span><span>{{ f['filename'] }}</span>
+          <small>{{ f['created_at'][8:10] }}/{{ f['created_at'][5:7] }}{% if f['size'] %} · {{ (f['size'] / 1024)|round|int }} Ko{% endif %}</small></a>
+        {% endfor %}
+      </div>
+      {% else %}<p class="fv-muted" style="margin-top:10px">Aucun fichier de fabrication dans le projet (Gerbers, schéma PDF…).</p>{% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="fv-card">
+  <div class="fv-card__head"><h2>Commandes</h2><span class="fv-card__hint">d'où viennent ces PCB</span></div>
+  {% for o in pcb.orders %}
+  <a class="fv-pcb-order" href="{{ url_for('orders.index', id=o['id']) }}">
+    <b>{{ o['vendor'] }}</b><span class="mono">{{ o['order_number'] or 'sans n°' }}</span>
+    <span class="mono fv-muted">{{ (o['received_at'] or o['ordered_at'] or '')[8:10] }}/{{ (o['received_at'] or o['ordered_at'] or '')[5:7] }}/{{ (o['received_at'] or o['ordered_at'] or '')[2:4] }}</span>
+    <span class="mono {{ 'is-ok' if o['line_received'] else 'fv-muted' }}">{{ '+' if o['line_received'] else '' }}{{ o['quantity'] }}{{ '' if o['line_received'] else ' en route' }}</span>
+  </a>
+  {% else %}
+  <p class="fv-muted">Aucune commande liée. Dans une commande rattachée au projet, « Ajouter la ligne PCB » les fera apparaître ici.</p>
+  {% endfor %}
+</section>
+
+{% if pcb.revisions %}
+<section class="fv-card">
+  <div class="fv-card__head"><h2>Toutes les révisions de cette carte</h2><span class="fv-card__hint">PCB nus en stock</span></div>
+  <div class="fv-pcb-revs">
+    {% for r in pcb.revisions %}
+    {% if r.pcb and not r.current %}<a class="fv-pcb-rev" href="{{ url_for('stock.detail', component_id=r.pcb['id']) }}">{% else %}<span class="fv-pcb-rev {{ 'is-current' if r.current }}">{% endif %}
+      <b class="mono">{{ r.project['revision'] or 'sans rév.' }}</b>{{ r.qty }} en stock{% if r.loc %} · <span class="mono">{{ r.loc }}</span>{% endif %}{% if r.current %} · cette fiche{% endif %}
+    {% if r.pcb and not r.current %}</a>{% else %}</span>{% endif %}
+    {% endfor %}
+  </div>
+  <p class="fv-muted" style="margin:8px 0 0">Pour ne pas monter une ancienne révision par erreur.</p>
+</section>
+{% endif %}

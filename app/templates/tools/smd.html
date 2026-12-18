@@ -1,0 +1,25 @@
+{% extends 'tools/_layout.html' %}
+{% block tool %}
+<div class="tl-card">
+  <div class="tl-smd">
+    <div class="tl-smd__left">
+      <span class="tl-chipres" aria-hidden="true"><b data-smd-show>103</b></span>
+      <span class="tl-in tl-in--center"><input value="103" maxlength="5" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Code inscrit sur la résistance" data-smd></span>
+      <span class="tl-examples">Exemples : {% for c in ['103', '4702', '4R7', 'R10', '01C', '68X'] %}<button type="button" data-ex="{{ c }}">{{ c }}</button>{% endfor %}</span>
+    </div>
+    <div class="tl-col">
+      <div class="tl-res" data-res="value"><span class="tl-res__lbl" data-smd-kind>Code</span><b data-out>—</b><span class="tl-res__hint" data-hint></span></div>
+      <div class="tl-res tl-res--stock" data-res="stock"><span class="tl-res__lbl">Dans ton stock</span><span data-out>—</span><span class="tl-res__hint" data-hint></span></div>
+    </div>
+  </div>
+</div>
+<div class="tl-card">
+  <b>Lire un code</b>
+  <div class="tl-legend">
+    <div><b class="mono">103</b><span>3 chiffres (±5 %) : 10 suivi de 3 zéros = 10 kΩ</span></div>
+    <div><b class="mono">4702</b><span>4 chiffres (±1 %) : 470 suivi de 2 zéros = 47 kΩ</span></div>
+    <div><b class="mono">4R7</b><span>le R marque la virgule : 4,7 Ω ; R10 = 0,1 Ω</span></div>
+    <div><b class="mono">01C</b><span>EIA-96 (±1 %) : n° 01 de la table = 100, lettre C = ×100, soit 10 kΩ</span></div>
+  </div>
+</div>
+{% endblock %}

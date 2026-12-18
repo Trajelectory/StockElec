@@ -1,0 +1,123 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_fiche.html' import formula, note, sources, dual, qfn %}
+{% import 'tools/_schema.html' as sc %}
+{% block tool %}
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Le minimum autour de n'importe quel micro</h2>
+    <div class="fc-cards">
+      <div class="fc-card"><b>Découplage</b><span>Un 100 nF céramique au plus près de chaque broche d'alimentation, plus un condensateur plus gros (10 µF environ) à l'entrée de l'alimentation de la carte.</span></div>
+      <div class="fc-card"><b>Reset</b><span>La broche de reset ne doit jamais flotter : une résistance de tirage vers l'alimentation, souvent avec un condensateur vers la masse pour retarder le démarrage, et un bouton si tu veux redémarrer à la main.</span></div>
+      <div class="fc-card"><b>Programmation</b><span>Prévois un connecteur pour programmer la puce une fois soudée (UART, USB ou fil de debug), et laisse ces broches libres : les réutiliser complique tout.</span></div>
+      <div class="fc-card"><b>Tension des entrées</b><span>Une entrée ne doit pas dépasser la tension d'alimentation du micro (de 0,3 V au plus), sauf sur les broches marquées « tolérantes 5 V » dans la datasheet.</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>ESP32 : les broches à connaître</h2>
+    <div class="fc-table fc-table--4">
+      <div class="fc-tr fc-th"><span></span><span>ESP32</span><span>ESP32-S3</span><span>ESP32-C3</span></div>
+      <div class="fc-tr"><span>Broches de démarrage (strapping)</span><span class="mono">0, 2, 5, 12, 15</span><span class="mono">0, 3, 45, 46</span><span class="mono">2, 8, 9</span></div>
+      <div class="fc-tr"><span>Prises par la flash / PSRAM</span><span class="mono">6 à 11 (+ 16, 17 avec PSRAM)</span><span class="mono">26 à 32 (+ 33 à 37 en flash ou PSRAM octale)</span><span class="mono">12 à 17</span></div>
+      <div class="fc-tr"><span>USB natif</span><span>aucun : UART0 (TX 1, RX 3) via un convertisseur USB-série</span><span class="mono">19 (D−) · 20 (D+)</span><span class="mono">18 (D−) · 19 (D+)</span></div>
+      <div class="fc-tr"><span>Entrées seulement</span><span class="mono">34 à 39, sans tirage interne</span><span>—</span><span>—</span></div>
+    </div>
+    <span class="tl-muted">Les broches de démarrage sont lues au reset pour choisir le mode de démarrage : tu peux t'en servir ensuite, mais rien de branché dessus ne doit forcer leur niveau à ce moment-là. Les broches de la flash, elles, sont à oublier.</span>
+  </section>
+
+  <section class="fc-sec">
+    <h2>ESP32 : le montage minimal</h2>
+    <div class="fc-table fc-table--2">
+      <div class="fc-tr"><span>Alimentation</span><span>3,3 V, capable de fournir au moins 500 mA</span></div>
+      <div class="fc-tr"><span>Découplage</span><span class="mono">100 nF près des broches · 10 µF à l'entrée de l'alimentation</span></div>
+      <div class="fc-tr"><span>EN (reset)</span><span><span class="mono">10 kΩ</span> vers le 3,3 V et <span class="mono">1 µF</span> vers la masse, plus un bouton RESET vers la masse</span></div>
+      <div class="fc-tr"><span>GPIO0 (classique)</span><span>tirage vers le 3,3 V et un bouton BOOT vers la masse : maintenu appuyé au reset, la puce attend un programme</span></div>
+      <div class="fc-tr"><span>Programmation</span><span>ESP32 : UART0 (GPIO1 / GPIO3). S3 et C3 : directement par l'USB natif</span></div>
+    </div>
+    <div class="fc-figs">
+      {% call sc.fig('Alimentation 3,3 V : condensateurs en entrée et en sortie du régulateur, 100 nF au plus près du module', 340, 140) %}
+        {{ sc.pin(18, 50) }}{{ sc.lbl(14, 34, '5 V', 'small') }}
+        {{ sc.wire('M21 50H110M190 50H318') }}
+        {{ sc.ic(110, 30, 80, 46, 'LDO', '3,3 V') }}
+        {{ sc.wire('M150 76v14') }}{{ sc.gnd(150, 90) }}
+        {{ sc.node(65, 50) }}{{ sc.cap(65, 50, 90, pol=True) }}{{ sc.gnd(65, 90) }}{{ sc.lbl(76, 76, '10 µF', 'small') }}
+        {{ sc.node(225, 50) }}{{ sc.cap(225, 50, 90, pol=True) }}{{ sc.gnd(225, 90) }}{{ sc.lbl(236, 76, '10 µF', 'small') }}
+        {{ sc.node(280, 50) }}{{ sc.cap(280, 50, 90) }}{{ sc.gnd(280, 90) }}{{ sc.lbl(291, 76, '100 nF', 'small') }}
+        {{ sc.pin(321, 50) }}{{ sc.lbl(321, 34, '3V3', 'accent', 'middle') }}
+        {{ sc.lbl(150, 128, 'au moins 500 mA en sortie', 'small', 'middle') }}
+      {% endcall %}
+      {% call sc.fig('EN : 10 kΩ + 1 µF retardent le démarrage, RESET le force à 0. GPIO0 tiré à 1 ; BOOT appuyé au reset = mode programmation', 470, 190) %}
+        {{ sc.wire('M30 22H420') }}{{ sc.lbl(30, 14, '3,3 V', 'accent') }}
+        {{ sc.ic(220, 32, 130, 136, 'ESP32', 'module') }}
+        {{ sc.node(200, 22) }}{{ sc.wire('M200 22V48H220') }}{{ sc.lbl(226, 52, '3V3', 'small') }}
+        {{ sc.node(100, 22) }}{{ sc.res(100, 22, 90) }}{{ sc.lbl(110, 46, '10 kΩ', 'small') }}
+        {{ sc.wire('M100 62V100H220') }}{{ sc.lbl(226, 104, 'EN', 'small') }}
+        {{ sc.node(100, 100) }}{{ sc.cap(100, 100, 90) }}{{ sc.gnd(100, 140) }}{{ sc.lbl(84, 126, '1 µF', 'small', 'end') }}
+        {{ sc.node(160, 100) }}{{ sc.button(160, 100, 90) }}{{ sc.gnd(160, 140) }}{{ sc.lbl(150, 126, 'RESET', 'small', 'end') }}
+        {{ sc.wire('M285 168v6') }}{{ sc.gnd(285, 174) }}{{ sc.lbl(285, 162, 'GND', 'small', 'middle') }}
+        {{ sc.wire('M350 100H440') }}{{ sc.lbl(344, 104, 'GPIO0', 'small', 'end') }}
+        {{ sc.node(390, 22) }}{{ sc.res(390, 22, 90) }}{{ sc.lbl(400, 46, '10 kΩ', 'small') }}{{ sc.wire('M390 62V100') }}{{ sc.node(390, 100) }}
+        {{ sc.button(440, 100, 90) }}{{ sc.gnd(440, 140) }}{{ sc.lbl(430, 126, 'BOOT', 'small', 'end') }}
+      {% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>ESP32 : les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'GPIO12 à l\'état haut au démarrage (ESP32 classique)') %}Au reset, GPIO12 (MTDI) choisit la tension de la flash : à l'état haut, elle passe en 1,8 V et un module à flash 3,3 V ne démarre plus. Pas de tirage vers le 3,3 V sur cette broche.{% endcall %}
+      {% call note('piege', 'Pas tolérant 5 V') %}L'ESP32 est alimenté en 3,3 V au maximum (3,6 V) : un signal 5 V sur une broche l'abîme. Pont diviseur ou adaptateur de niveau (voir la fiche Bus et niveaux logiques).{% endcall %}
+      {% call note('piege', 'ADC2 et Wi-Fi (ESP32 classique)') %}Quand le Wi-Fi est actif, les broches de l'ADC2 ne mesurent plus. Pour lire une tension, prends une broche de l'ADC1 (GPIO32 à 39).{% endcall %}
+      {% call note('astuce', 'Il redémarre tout seul ?') %}Le Wi-Fi tire de fortes pointes de courant : avec une alimentation trop faible ou trop peu de condensateurs, la tension chute et la puce redémarre (« brownout »). D'où les 500 mA et les 10 µF.{% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>CH32V003 : l'essentiel</h2>
+    <div class="fc-table fc-table--2">
+      <div class="fc-tr"><span>Alimentation</span><span class="mono">2,7 à 5,5 V (2,8 V mini si tu utilises l'ADC)</span></div>
+      <div class="fc-tr"><span>Cœur, mémoire</span><span class="mono">RISC-V 48 MHz · 16 Ko de flash · 2 Ko de RAM</span></div>
+      <div class="fc-tr"><span>Horloge</span><span>oscillateur interne 24 MHz (±2,2 % de −40 à 85 °C) ; quartz de 4 à 25 MHz facultatif sur PA1 / PA2</span></div>
+      <div class="fc-tr"><span>Programmation</span><span>un seul fil, SWIO sur PD1 (plus VCC et masse), avec un WCH-LinkE</span></div>
+      <div class="fc-tr"><span>Reset</span><span>NRST sur PD7 (absent du boîtier SOP-8), tirage interne d'environ 45 kΩ</span></div>
+      <div class="fc-tr"><span>Courant par broche</span><span class="mono">±8 mA en gardant 0,4 V de chute · 20 mA au maximum absolu</span></div>
+      <div class="fc-tr"><span>Courant total</span><span class="mono">100 mA par VDD, 80 mA par VSS</span></div>
+      <div class="fc-tr"><span>Broches tolérantes 5 V</span><span class="mono">PC1, PC2, PC5, PC6</span></div>
+    </div>
+    <div class="fc-pkgs fc-pkgs--lg">
+      {{ qfn('CH32V003', 'F4U6 · QFN-20', ['PD7 NRST', 'PA1 OSCI', 'PA2 OSCO', 'VSS', 'PD0', 'VDD', 'PC0', 'PC1 SDA*', 'PC2 SCL*', 'PC3', 'PC4', 'PC5*', 'PC6*', 'PC7', 'PD1 SWIO', 'PD2', 'PD3', 'PD4', 'PD5 TX', 'PD6 RX'], (1, 4, 6, 15), 'pad = VSS') }}
+      {{ dual('CH32V003', 'F4P6 · TSSOP-20', ['PD4', 'PD5 TX', 'PD6 RX', 'PD7 NRST', 'PA1 OSCI', 'PA2 OSCO', 'VSS', 'PD0', 'VDD', 'PC0', 'PC1 SDA*', 'PC2 SCL*', 'PC3', 'PC4', 'PC5*', 'PC6*', 'PC7', 'PD1 SWIO', 'PD2', 'PD3'], (4, 7, 9, 18)) }}
+      {% call sc.fig('Programmation : trois fils vers le WCH-LinkE, et le 100 nF de découplage au plus près de la puce', 340, 150) %}
+        {{ sc.lbl(42, 22, 'WCH-LinkE', 'small', 'middle') }}
+        <rect x="26" y="30" width="32" height="96" rx="3" class="tl-svg__ic"/>
+        {{ sc.pin(58, 48) }}{{ sc.pin(58, 78) }}{{ sc.pin(58, 108) }}
+        {{ sc.lbl(52, 52, '3V3', 'small', 'end') }}{{ sc.lbl(52, 82, 'SWIO', 'small', 'end') }}{{ sc.lbl(52, 112, 'GND', 'small', 'end') }}
+        {{ sc.wire('M61 48H230M61 108H230') }}{{ sc.wire('M61 78H230', hl=True) }}
+        {{ sc.node(160, 48) }}{{ sc.cap(160, 48, 90) }}{{ sc.wire('M160 88V108') }}{{ sc.node(160, 108) }}{{ sc.lbl(171, 70, '100 nF', 'small') }}
+        {{ sc.ic(230, 30, 90, 96, '') }}{{ sc.lbl(275, 22, 'CH32V003', 'name', 'middle') }}
+        {{ sc.lbl(236, 44, 'VDD', 'small') }}{{ sc.lbl(236, 82, 'PD1', 'accent') }}{{ sc.lbl(236, 122, 'VSS', 'small') }}
+      {% endcall %}
+    </div>
+    <span class="tl-muted">* broches tolérantes 5 V (PC1, PC2, PC5, PC6). En couleur : alimentation, reset et SWIO, à prévoir sur toute carte.</span>
+  </section>
+
+  <section class="fc-sec">
+    <h2>CH32V003 : les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'Alimenté en 5 V, ses sorties sont à 5 V') %}C'est pratique avec des modules 5 V, dangereux avec un capteur 3,3 V. Alimenté en 3,3 V, seules PC1, PC2, PC5 et PC6 acceptent un signal 5 V.{% endcall %}
+      {% call note('piege', 'Une LED par broche, pas plus') %}Au-delà de 8 mA, la tension de sortie s'effondre (1,3 V de chute à 20 mA), et toutes les broches ensemble ne doivent pas dépasser 100 mA. Pour un relais ou plusieurs LEDs : un transistor (voir la fiche Transistors en commutation).{% endcall %}
+      {% call note('astuce', 'Garde PD1 pour la programmation') %}SWIO est le seul accès pour programmer la puce : laisse PD1 libre et amène-le sur un connecteur avec VCC et la masse.{% endcall %}
+      {% call note('info', 'Pas de quartz ? Pas de souci') %}L'oscillateur interne suffit pour la plupart des usages, UART compris. Un quartz ne sert que si tu as besoin d'une horloge précise, et il prend PA1 et PA2.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Espressif, ESP-IDF — GPIO de l\'ESP32 : strapping, flash, entrées seules, ADC2 et Wi-Fi', 'https://docs.espressif.com/projects/esp-idf/en/v5.1.3/esp32/api-reference/peripherals/gpio.html'),
+    ('Espressif, ESP-IDF — GPIO de l\'ESP32-S3 : strapping, flash / PSRAM octale, USB', 'https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32s3/api-reference/peripherals/gpio.html'),
+    ('Espressif, ESP-IDF — GPIO de l\'ESP32-C3 : strapping, flash, USB', 'https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32c3/api-reference/peripherals/gpio.html'),
+    ('Espressif, ESP32 Hardware Design Guidelines — 3,3 V / 500 mA, découplage, EN 10 kΩ + 1 µF, GPIO0, UART0', 'https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/schematic-checklist.html'),
+    ('Espressif, datasheet ESP32 — rôle de MTDI (GPIO12) sur la tension de la flash', ''),
+    ('WCH, datasheet CH32V003 V1.8 — brochages QFN-20 / TSSOP-20, alimentation, horloges, SWIO, NRST, courants, broches FT', 'https://www.electrokit.com/upload/quick/97/f1/422a_41036464-tds.pdf'),
+  ]) }}
+</div>
+{% endblock %}

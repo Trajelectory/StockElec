@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ static_v('img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ static_v('css/main.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% include 'partials/_icons.html' %}
+  {% block navbar %}{% include 'partials/_navbar.html' %}{% endblock %}
+  <main class="container {% block main_class %}{% endblock %}">
+    {% include 'partials/_flash.html' %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+  <script type="application/json" id="se-suppliers">{{ suppliers|tojson }}</script>
+  <script type="module" src="{{ static_v('js/main.js') }}"></script>
+</body>
+</html>

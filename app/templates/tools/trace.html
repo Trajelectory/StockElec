@@ -1,0 +1,41 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    <div class="tl-fields tl-fields--2">
+      {{ field('i', 'Courant', '2', 'A') }}
+      {{ field('dt', 'Échauffement accepté', '10', '°C', 'Au-dessus de la température ambiante. 10 °C est prudent, 20 à 30 °C reste courant.') }}
+    </div>
+    <div class="tl-f">Épaisseur de cuivre
+      <div class="tl-modes tl-modes--sm" data-oz>{% for oz, um in [(0.5, 18), (1, 35), (2, 70), (3, 105)] %}<button type="button" class="{{ 'is-on' if oz == 1 }}" data-oz-v="{{ oz }}">{{ (oz|string).replace('.', ',').replace(',0', '') }} oz <span>{{ um }} µm</span></button>{% endfor %}</div>
+    </div>
+    <div class="tl-fields tl-fields--2">
+      <div class="tl-f">Couche
+        <div class="tl-modes tl-modes--sm" data-layer><button type="button" class="is-on" data-layer-v="ext">Externe</button><button type="button" data-layer-v="int">Interne</button></div>
+      </div>
+      {{ field('len', 'Longueur de la piste', '50', 'mm') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('w', 'Largeur minimale', 'tl-res--accent') }}
+      {{ res('r', 'Résistance de la piste') }}
+      {{ res('drop', 'Chute de tension') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <svg viewBox="0 0 220 110" class="tl-svg" aria-hidden="true">
+      <rect x="10" y="62" width="200" height="30" class="tl-svg__board"/>
+      <rect x="60" y="48" width="100" height="14" class="tl-svg__copper"/>
+      <path d="M60 36h100M60 32v8M160 32v8" class="tl-svg__dim"/><path d="M172 48v14M168 48h8M168 62h8" class="tl-svg__dim"/>
+      <text x="96" y="28">largeur</text><text x="180" y="59">ép.</text>
+    </svg>
+    <span class="tl-formula">I = k × ΔT<sup>0,44</sup> × A<sup>0,725</sup></span>
+    <span class="tl-muted">IPC-2221 : k = 0,048 en couche externe, 0,024 en interne (moins bien refroidie) ; A est la section en mil². Valable jusqu'à 35 A et 400 mil environ. Les plans de masse voisins et les vias aident à évacuer la chaleur.</span>
+  </div>
+</div>
+<div class="tl-card tl-card--flush">
+  <div class="tl-card__head"><b>Repères</b><span class="tl-muted">largeur minimale pour ces réglages de cuivre et d'échauffement</span></div>
+  <div class="tl-row tl-row--trace tl-row--head"><span>Courant</span><span>Largeur</span><span>en mil</span><span>Résistance / 10 mm</span></div>
+  <div data-trace-table></div>
+</div>
+{% endblock %}

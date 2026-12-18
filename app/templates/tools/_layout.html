@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} · Outils · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+<div class="tl">
+  <aside class="tl-side" data-tl-side>
+    <span class="tl-side__title">Outils</span>
+    <label class="tl-side__search"><svg class="icon"><use href="#i-search"/></svg>
+      <input type="search" placeholder="Chercher un outil" aria-label="Chercher un outil" data-tl-find></label>
+    <nav class="tl-nav" aria-label="Outils">
+      {% for g in nav %}
+      <div class="tl-nav__group" data-tl-group>
+        <span class="tl-nav__head">{{ g.name }}</span>
+        {% for t in g.tools %}
+        <a class="tl-nav__item {{ 'is-on' if t.on }}" href="{{ url_for('tools.tool', slug=t.slug) }}" {{ 'aria-current=page' if t.on }} data-tl-item>
+          <span class="tl-nav__ico">{{ t.ico }}</span><span class="tl-nav__label">{{ t.label }}</span>
+          {% if t.new %}<span class="tl-new">nouveau</span>{% endif %}</a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </nav>
+    <span class="tl-side__hint">Les résultats cherchent la valeur dans ton stock : tu sais tout de suite si tu peux câbler.</span>
+  </aside>
+
+  <section class="tl-main" data-tool="{{ js }}" data-stock-url="{{ url_for('tools.api_stock', kind='KIND') }}">
+    <div class="tl-head">
+      <h1 class="tl-title">{{ title }}</h1>
+      <span class="tl-sub">{{ desc }}</span>
+    </div>
+    {% block tool %}{% endblock %}
+  </section>
+</div>
+{% endblock %}

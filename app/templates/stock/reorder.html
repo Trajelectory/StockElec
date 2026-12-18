@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Réapprovisionner · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="pj-topbar">
+  <a class="backlink" href="{{ url_for('stock.index') }}"><svg class="icon"><use href="#i-arrow-left"/></svg> Stock</a>
+</div>
+
+<div class="ord-head">
+  <div>
+    <h1 class="page-title">Réapprovisionner</h1>
+    <p class="pj-head__sub">Composants en stock bas ou en rupture — manque groupé par fournisseur, prêt à commander.</p>
+  </div>
+</div>
+
+{% if data.count %}
+<div class="ord-groups">
+  {% for key, items in data.groups.items() %}{% if items %}{% set sup = supplier.get(key) %}
+  <section class="ord-group" style="--gc: {{ sup.color if sup else 'var(--text-3)' }}">
+    <div class="ord-group__head">
+      <h2>{{ sup.name if sup else 'Sans fournisseur' }} <span class="sub">{{ items|length }} réf.</span></h2>
+      <div class="ord-group__act">
+        {% if sup %}<a class="btn btn--ghost btn--xs" href="{{ sup.site }}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-external"/></svg> Ouvrir</a>{% endif %}
+        {% if key != 'unknown' %}<button class="btn btn--ghost btn--xs" type="button" data-copy-list="ro-{{ key }}"><svg class="icon"><use href="#i-copy"/></svg> Copier réf,qté</button>{% endif %}
+      </div>
+    </div>
+    <table class="ord-table">
+      <thead><tr><th>Référence</th><th>Composant</th><th class="ta-r">À commander</th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr><td class="mono">{{ it.ref or '—' }}</td><td>{{ it.descr or '—' }}</td><td class="ta-r mono">{{ it.qty }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if key != 'unknown' %}
+    <textarea class="ord-copytext" id="ro-{{ key }}" readonly hidden>{% for it in items %}{{ it.ref }},{{ it.qty }}
+{% endfor %}</textarea>
+    {% endif %}
+  </section>
+  {% endif %}{% endfor %}
+</div>
+{% else %}
+<div class="empty"><svg class="icon icon-lg"><use href="#i-check-circle"/></svg>
+  <p>Rien à réapprovisionner — tous tes stocks sont au-dessus de leur seuil.</p>
+</div>
+{% endif %}
+{% endblock %}

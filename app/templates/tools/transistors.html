@@ -1,0 +1,82 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    {{ modes([('bjt', 'Bipolaire NPN'), ('mos', 'MOSFET canal N')]) }}
+    <div class="tl-fields tl-fields--4" data-when="bjt">
+      {{ field('vin', 'Tension de commande', '3,3', 'V', 'sortie du micro') }}
+      {{ field('ic', 'Courant de la charge', '100m', 'A') }}
+      {{ field('beta', 'β forcé', '10', '', 'règle d\'usage pour bien saturer') }}
+      {{ field('vbe', 'Vbe', '0,7', 'V') }}
+    </div>
+    <div class="tl-fields tl-fields--3" data-when="mos" hidden>
+      {{ field('id', 'Courant de la charge', '2', 'A') }}
+      {{ field('rds', 'RDS(on) à ta tension de grille', '48m', 'Ω', 'colonne VGS = 2,5 V pour une commande en 3,3 V') }}
+      {{ field('vload', 'Tension de la charge', '12', 'V') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Résistance de base', 'tl-res--accent') }}
+      {{ res('second', 'Courant de base') }}
+      {{ res('third', 'Dans ton stock') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <svg viewBox="0 0 220 170" class="tl-svg" aria-hidden="true" data-when="bjt">
+      <g class="tl-svg__wire"><path d="M130 10v20M130 62v20M130 20h40v20M170 52v20h-40M10 104h40M80 104h34M130 126v34M100 160h60"/></g>
+      <g class="tl-svg__part"><rect x="120" y="30" width="20" height="32"/><rect x="50" y="96" width="30" height="16"/><circle cx="128" cy="104" r="22"/>
+        <path d="M114 90v28M114 98l16-14M114 110l16 14M124 116l6 8-9-1"/><path d="M162 52h16l-8-12zM162 40h16"/></g>
+      <circle cx="130" cy="20" r="2.5" class="tl-svg__node"/><circle cx="130" cy="72" r="2.5" class="tl-svg__node"/>
+      <text x="138" y="12">+V</text><text x="70" y="50">charge</text><text x="56" y="90">Rb</text><text x="4" y="96" class="tl-svg__accent">GPIO</text><text x="182" y="50" class="tl-svg__small">diode</text>
+    </svg>
+    <svg viewBox="0 0 220 170" class="tl-svg" aria-hidden="true" data-when="mos" hidden>
+      <g class="tl-svg__wire"><path d="M130 10v20M130 62v20M130 20h40v20M170 52v20h-40M10 104h30M70 104h40M88 104v16M88 140v20M130 126v34M80 160h80M116 94h14v-12M116 114h14v12"/></g>
+      <g class="tl-svg__part"><rect x="120" y="30" width="20" height="32"/><rect x="40" y="96" width="30" height="16"/><rect x="80" y="120" width="16" height="20"/>
+        <path d="M110 92v24M116 90v28"/><path d="M162 52h16l-8-12zM162 40h16"/></g>
+      <circle cx="130" cy="20" r="2.5" class="tl-svg__node"/><circle cx="130" cy="72" r="2.5" class="tl-svg__node"/><circle cx="88" cy="104" r="2.5" class="tl-svg__node"/>
+      <text x="138" y="12">+V</text><text x="70" y="50">charge</text><text x="38" y="90" class="tl-svg__small">10–100 Ω</text><text x="76" y="134" text-anchor="end" class="tl-svg__small">10–100 kΩ</text>
+      <text x="4" y="96" class="tl-svg__accent">GPIO</text><text x="182" y="50" class="tl-svg__small">diode</text><text x="136" y="98" class="tl-svg__small">D</text><text x="136" y="122" class="tl-svg__small">S</text>
+    </svg>
+    <span class="tl-formula" data-when="bjt">Rb = (Vcommande − Vbe) / (Ic / β)</span>
+    <span class="tl-formula" data-when="mos" hidden>P = I² × RDS(on)</span>
+    <span class="tl-muted" data-when="bjt">On prend un β forcé de 10 plutôt que le hFE de la datasheet : le transistor est saturé franchement même avec un exemplaire à faible gain ou à chaud.</span>
+    <span class="tl-muted" data-when="mos" hidden>Résistance de grille contre les oscillations, résistance de tirage vers la masse pour que le MOSFET reste bloqué pendant le démarrage du micro.</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Quel transistor pour commuter ?</h2>
+    <div class="fc-cards">
+      <div class="fc-card"><b>NPN côté masse</b><span>Le plus simple pour une LED, un relais, un buzzer jusqu'à quelques centaines de mA. Commandé directement par un GPIO via Rb.</span></div>
+      <div class="fc-card"><b>MOSFET canal N côté masse</b><span>Pour les courants forts (moteur, ruban LED). Aucune consommation de grille en continu ; choisis un modèle « logic level » dont la RDS(on) est donnée à 2,5 V ou 4,5 V.</span></div>
+      <div class="fc-card"><b>PNP ou MOSFET canal P côté alimentation</b><span>Quand la masse de la charge doit rester commune. Si la charge est alimentée plus haut que le micro (12 V contre 3,3 V), il faut un petit NPN pour piloter la grille ou la base : un GPIO ne peut pas le bloquer seul.</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Exemple : AO3400A (SOT-23)</h2>
+    <div class="fc-table fc-table--2">
+      <div class="fc-tr"><span>VDS max · courant continu</span><span class="mono">30 V · 5,7 A (25 °C)</span></div>
+      <div class="fc-tr"><span>VGS(th)</span><span class="mono">0,65 à 1,45 V (typ. 1,05 V) pour 250 µA</span></div>
+      <div class="fc-tr"><span>RDS(on) max</span><span class="mono">26,5 mΩ à 10 V · 32 mΩ à 4,5 V · 48 mΩ à 2,5 V</span></div>
+      <div class="fc-tr"><span>VGS max</span><span class="mono">±12 V</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'VGS(th) n\'est pas la tension où le MOSFET conduit bien') %}VGS(th), c'est la tension où il laisse passer à peine 250 µA. Regarde la RDS(on) à la tension que ton micro sort vraiment : un MOSFET dont la RDS(on) n'est donnée qu'à 10 V chauffera ou ne conduira pas en 3,3 V.{% endcall %}
+      {% call note('piege', 'Toujours une diode de roue libre sur une charge inductive') %}Relais, moteur, électrovanne : à la coupure, la bobine produit une surtension qui détruit le transistor. Une diode en inverse aux bornes de la bobine (cathode côté +) l'absorbe.{% endcall %}
+      {% call note('astuce', 'Vérifier la dissipation') %}Saturé, un NPN chute environ 0,2 V entre collecteur et émetteur (voir VCE(sat) dans sa datasheet) : P ≈ VCE(sat) × Ic. Un MOSFET dissipe I² × RDS(on). Au-delà de quelques centaines de mW, un SOT-23 chauffe sérieusement.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Alpha & Omega AO3400A — VDS, VGS(th), RDS(on), VGS max', 'https://www.aosmd.com/res/datasheets/AO3400A.pdf'),
+    ('β forcé de 10, résistances de grille et de tirage : règles d\'usage courantes, à adapter au composant', ''),
+  ]) }}
+</div>
+{% endblock %}

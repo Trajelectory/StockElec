@@ -1,0 +1,16 @@
+{# Lignes de la liste des catégories (Réglages). Rechargé après création / suppression. #}
+{% for c in cats %}
+<div class="set-cat {{ 'is-empty' if not c.n }}" style="--d: {{ c.depth }}" data-cat="{{ c.id }}" data-path="{{ c.full_path }}">
+  <label class="set-cat__sw" style="background: {{ c.color }}" title="Changer la couleur"><input type="color" value="{{ c.color }}" data-cat-color aria-label="Couleur de {{ c.name }}"></label>
+  <span class="set-cat__name {{ 'is-root' if c.depth == 0 }}" data-cat-rename title="Double-clic pour renommer">{{ c.name }}</span>
+  {% if c.custom %}<span class="set-pill set-pill--off">perso</span>{% endif %}
+  {% if not c.n %}<span class="set-pill set-pill--warn">vide</span>{% endif %}
+  <span class="set-cat__n mono">{{ c.n }}</span>
+  <span class="set-cat__acts">
+    <button type="button" class="iconbtn" data-cat-edit aria-label="Renommer {{ c.name }}" title="Renommer"><svg class="icon"><use href="#i-edit"/></svg></button>
+    <button type="button" class="iconbtn iconbtn--danger" data-cat-delete aria-label="Supprimer {{ c.name }}" title="Supprimer"><svg class="icon"><use href="#i-trash"/></svg></button>
+  </span>
+</div>
+{% else %}
+<p class="set-hint set-pad">Aucune catégorie : elles se créent toutes seules quand tu ajoutes un composant LCSC.</p>
+{% endfor %}

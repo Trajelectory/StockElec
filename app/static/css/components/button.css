@@ -1,0 +1,34 @@
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: var(--r);
+  background: var(--cta); color: #fff; border: 1px solid transparent;
+  font-weight: 500; cursor: pointer;
+}
+.btn:hover { background: var(--cta-2); color: #fff; }
+.btn--ghost { background: transparent; color: var(--text-2); border-color: var(--border-2); }
+.btn--ghost:hover { background: var(--surface-2); color: var(--text); }
+
+.iconbtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0;
+  background: transparent; border: 1px solid transparent; border-radius: var(--r-sm);
+  color: var(--text-2); cursor: pointer;
+}
+.iconbtn:hover { background: var(--surface-2); color: var(--text); }
+
+/* Bascule de thème : montre une icône selon le thème actif */
+.theme-toggle .icon-moon { display: none; }
+[data-theme="light"] .theme-toggle .icon-sun { display: none; }
+[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
+
+.backlink { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); margin: var(--sp-5) 0 var(--sp-4); font-weight: 500; }
+.backlink:hover { color: var(--text); }
+
+.btn--sm { padding: 5px 10px; font-size: 13px; }
+
+.btn--danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.btn--danger:hover { background: var(--danger); color: #fff; }
+
+
+.btn--xs { padding: 3px 8px; font-size: 11.5px; gap: 4px; }
+.btn--xs .icon { width: 12px; height: 12px; }

@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}Projets · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+{% from 'partials/_project.html' import meter, cover %}
+
+<div class="pjl" data-pjl>
+  <div class="pjl-head">
+    <h1 class="pjl-title">Projets</h1>
+    <span class="pjl-sub">{% if systems %}<b class="mono">{{ top_total }}</b> projet{{ 's' if top_total > 1 }} · {% endif %}<b class="mono">{{ total }}</b> carte{{ 's' if total > 1 }} · <b class="mono">{{ overview.active_count }}</b> en cours</span>
+    <span class="pjl-head__right">
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('kicad_scan.page') }}"><svg class="icon"><use href="#i-board"/></svg> Projets KiCad</a>
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('projects.reservations') }}"><svg class="icon"><use href="#i-list"/></svg> Réservations</a>
+      <details class="pjl-newsys">
+        <summary class="btn btn--ghost btn--sm"><svg class="icon"><use href="#i-board"/></svg> Multi-cartes</summary>
+        <form method="post" action="{{ url_for('systems.new') }}" class="pjl-newsys__pop">
+          <b>Nouveau projet multi-cartes</b>
+          <input name="name" placeholder="Nom (ex. Digital Trainer)" required>
+          <select name="project_id"><option value="">Carte principale : plus tard</option>{% for r in rows %}<option value="{{ r.p['id'] }}">Carte principale : {{ r.p['name'] }}</option>{% endfor %}</select>
+          <button class="btn btn--sm" type="submit">Créer</button>
+          <span class="pjl-hint">Ou laisse le scan des <a href="{{ url_for('kicad_scan.page') }}">projets KiCad</a> regrouper les cartes d'un même dossier.</span>
+        </form>
+      </details>
+      <a class="btn btn--sm" href="{{ url_for('projects.new') }}"><svg class="icon"><use href="#i-plus"/></svg> Nouveau projet</a>
+    </span>
+  </div>
+
+  {% if total %}
+  {# ───────── Ce qui demande de l'attention ───────── #}
+  <section class="pjl-tiles">
+    <div class="pjl-tile">
+      <span class="pjl-lbl">Prêts à fabriquer</span>
+      <span class="pjl-tile__num"><b class="mono {{ 'is-ok' if overview.ready }}">{{ overview.ready|length }}</b><span>projet{{ 's' if overview.ready|length > 1 }} complet{{ 's' if overview.ready|length > 1 }} en stock</span></span>
+      <span class="pjl-tile__more">{% for p in overview.ready[:3] %}<a href="{{ url_for('projects.detail', project_id=p['id']) }}">{{ p['name'] }}</a>{{ ' · ' if not loop.last }}{% else %}Aucun pour l'instant{% endfor %}{% if overview.ready|length > 3 %} …{% endif %}</span>
+    </div>
+    <div class="pjl-tile">
+      <span class="pjl-lbl">Pièces qui bloquent</span>
+      <span class="pjl-tile__num"><b class="mono {{ 'is-warn' if overview.short_count }}">{{ overview.short_count }}</b><span>référence{{ 's' if overview.short_count > 1 }} en manque{% if overview.unlinked %} · {{ overview.unlinked }} ligne{{ 's' if overview.unlinked > 1 }} non reliée{{ 's' if overview.unlinked > 1 }}{% endif %}</span></span>
+      <span class="pjl-tile__more">{% if overview.top_blocker %}dont <b>{{ overview.top_blocker.name|truncate(38) }}</b>{% if overview.top_blocker.projects > 1 %}, qui bloque {{ overview.top_blocker.projects }} projets{% endif %}{% else %}Les projets en cours ont tout ce qu'il faut.{% endif %}</span>
+    </div>
+    <div class="pjl-tile pjl-tile--accent">
+      <span class="pjl-lbl">Une seule commande</span>
+      <span class="pjl-tile__num"><b class="mono">{{ '%.2f'|format(overview.order_cost)|replace('.', ',') }} €</b><span>pour débloquer les projets en cours</span></span>
+      <span class="pjl-tile__more">{% if overview.short_count %}<a href="{{ url_for('projects.reorder_all_csv') }}">Télécharger le panier LCSC (CSV) →</a>{% else %}Rien à commander.{% endif %}</span>
+    </div>
+    <div class="pjl-tile">
+      <span class="pjl-lbl">Réservé dans le stock</span>
+      <span class="pjl-tile__num"><b class="mono">{{ overview.reserved.pieces }}</b><span>pièce{{ 's' if overview.reserved.pieces > 1 }} · {{ overview.reserved.projects }} projet{{ 's' if overview.reserved.projects > 1 }}</span></span>
+      <span class="pjl-tile__more">Valeur réservée : {{ '%.2f'|format(overview.reserved.value)|replace('.', ',') }} €</span>
+    </div>
+    {% if links_info.total %}
+    <div class="pjl-tile">
+      <span class="pjl-lbl">Connecteurs entre cartes</span>
+      <span class="pjl-tile__num"><b class="mono {{ 'is-warn' if links_info.bad else 'is-ok' }}">{{ links_info.bad|length }}</b><span>liaison{{ 's' if links_info.bad|length > 1 }} à vérifier sur {{ links_info.total }}</span></span>
+      <span class="pjl-tile__more">{% if links_info.bad %}{% set l = links_info.bad[0] %}<a href="{{ url_for('projects.detail', project_id=l['system_id'], tab='liaisons', link=l['id']) }}">{{ l['a_name'] }} {{ l['a_ref'] }} ↔ {{ l['b_name'] }} {{ l['b_ref'] }}</a>{% else %}Toutes les liaisons contrôlées sont conformes.{% endif %}</span>
+    </div>
+    {% endif %}
+  </section>
+
+  {# ───────── Filtres ───────── #}
+  <section class="pjl-bar">
+    <label class="pjl-search">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="search" data-pjl-search placeholder="Nom, révision, composant utilisé…" aria-label="Chercher un projet">
+    </label>
+    <span class="pjl-chips" data-pjl-chips>
+      <button class="pjl-chip is-on" type="button" data-status="" style="--st: var(--accent)">Tous <b>{{ top_total }}</b></button>
+      {% if systems %}<button class="pjl-chip" type="button" data-status="__system" style="--st: var(--accent)"><svg class="icon" style="width:13px;height:13px"><use href="#i-board"/></svg>Multi-cartes <b>{{ systems|length }}</b></button>{% endif %}
+      {% for val, lbl in statuses if counts[val] %}
+      <button class="pjl-chip" type="button" data-status="{{ val }}" style="--st: {{ colors[val] }}"><i></i>{{ lbl }} <b>{{ counts[val] }}</b></button>
+      {% endfor %}
+    </span>
+    <span class="pjl-bar__right">
+      <select data-pjl-sort aria-label="Trier">
+        <option value="updated">Activité récente</option>
+        <option value="name">Nom</option>
+        <option value="buildable">Réalisables</option>
+      </select>
+      <span class="pjl-seg" role="group" aria-label="Affichage">
+        <button type="button" data-view="cards" class="is-on"><svg class="icon"><use href="#i-grid"/></svg> Cartes</button>
+        <button type="button" data-view="board"><svg class="icon"><use href="#i-list"/></svg> Avancement</button>
+      </span>
+    </span>
+  </section>
+
+  {# ───────── Vue cartes ───────── #}
+  <section class="pjl-grid" data-pjl-cards>
+    {% for x in systems %}{% set sm = x.m %}{% set s = x.s %}
+    <article class="pjs" data-pjl-item data-status="__system {{ x.statuses }}" data-search="{{ x.search }}" data-name="{{ (s['name'] or '')|lower }}"
+             data-updated="{{ x.updated }}" data-buildable="{{ sm.buildable }}">
+      <a class="pjs__cover" href="{{ url_for('projects.detail', project_id=s['id']) }}">
+        {% if x.cover %}<img src="{{ url_for('projects.cover', project_id=x.main['id']) }}" alt="" loading="lazy">{% else %}<span class="pjl-pcb" style="--h: {{ (s['id'] * 47) % 360 }}"><i></i><i></i><i></i><i></i></span>{% endif %}
+        <span class="pjs__stack">{{ x.boards|length }} carte{{ 's' if x.boards|length > 1 }}</span></a>
+      <div class="pjs__main">
+        <div class="pjs__top"><a href="{{ url_for('projects.detail', project_id=s['id']) }}">{{ s['name'] }}</a><span class="sys-tag"><svg class="icon"><use href="#i-board"/></svg>Multi-cartes</span>
+          <span class="pjs__right"><a class="btn btn--ghost btn--sm" href="{{ url_for('projects.detail', project_id=s['id'], tab='bom') }}">Nomenclature du système</a></span></div>
+        {% if s['description'] %}<p class="pjs__desc">{{ s['description'] }}</p>{% endif %}
+        <div class="pjs__boards">
+          {% for r in x.boards %}{% set b = r.p %}{% set m = r.m %}
+          <a class="pjb {{ 'pjb--main' if b['board_role'] == 'main' }}" href="{{ url_for('projects.detail', project_id=b['id']) }}" style="--st: {{ colors[b['status']] }}">
+            <span class="pjb__role">{{ role_names.get(b['board_role'], 'Extension') }}</span>
+            <span class="pjb__top">{% if r.cover %}<img class="sys-thumb" src="{{ url_for('projects.cover', project_id=b['id']) }}" alt="" loading="lazy">{% else %}<span class="sys-thumb" style="--h: {{ (b['id'] * 47) % 360 }}"></span>{% endif %}<span class="pjb__name">{{ b['name'] }}</span></span>
+            <span class="pjb__meta"><i></i>{{ status_names.get(b['status'], b['status']) }}{% if b['revision'] %} · {{ b['revision'] }}{% endif %}<span class="mono">×{{ b['board_qty'] or 1 }}</span></span>
+            {% if m.lines %}{{ meter(m) }}{% endif %}
+          </a>
+          {% else %}<span class="pjl-hint">Aucune carte : ouvre le projet pour en ajouter.</span>{% endfor %}
+        </div>
+        {% if sm.lines %}
+        <div class="pjs__sum">
+          <span>Pièces en stock (système) <b class="mono">{{ sm.ok }} / {{ sm.lines }}</b></span>
+          {{ meter({'ok': sm.ok, 'low': 0, 'absent': sm.lines - sm.ok, 'lines': sm.lines}) }}
+          <span><b class="mono {{ 'is-ok' if sm.buildable else 'is-bad' }}">{{ sm.buildable }}</b> système{{ 's' if sm.buildable > 1 }} réalisable{{ 's' if sm.buildable > 1 }}</span>
+          {% if sm.cost %}<span class="mono">{{ '%.2f'|format(sm.cost)|replace('.', ',') }} € / système</span>{% endif %}
+        </div>
+        {% endif %}
+        {% if x.links %}
+        <div class="pjs__ifc"><span>Connecteurs :</span>
+          {% if sm.links_ok %}<span class="is-ok">✓ {{ sm.links_ok }} conforme{{ 's' if sm.links_ok > 1 }}</span>{% endif %}
+          {% if x.bad %}<span class="is-bad">⚠ {{ x.bad['a_name'] }} {{ x.bad['a_ref'] }} ↔ {{ x.bad['b_name'] }} {{ x.bad['b_ref'] }} : {{ x.bad['last_text'] }}</span>{% elif sm.links_warn %}<span class="is-warn">{{ sm.links_warn }} à vérifier</span>{% endif %}
+          {% if sm.links_unchecked %}<span class="pjl-hint">{{ sm.links_unchecked }} pas encore vérifiée{{ 's' if sm.links_unchecked > 1 }}</span>{% endif %}
+          <a href="{{ url_for('projects.detail', project_id=s['id'], tab='liaisons') }}">Voir les liaisons →</a></div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+    {% for r in rows %}{% set p = r.p %}{% set m = r.m %}
+    <a class="pjl-card" href="{{ url_for('projects.detail', project_id=p['id']) }}" data-pjl-item
+       data-status="{{ p['status'] }}" data-search="{{ r.search }}" data-name="{{ (p['name'] or '')|lower }}"
+       data-updated="{{ p['updated_at'] }}" data-buildable="{{ m.buildable }}">
+      <span class="pjl-card__cover">{{ cover(r) }}
+        <span class="pjl-status" style="--st: {{ colors[p['status']] }}"><i></i>{{ status_names.get(p['status'], p['status']) }}</span>
+        {% if m.buildable > 0 and m.lines and p['status'] not in ('idea', 'failed', 'archived') %}<span class="pjl-ready">Prêt à fabriquer</span>{% endif %}
+      </span>
+      <span class="pjl-card__body">
+        <span class="pjl-card__name"><b>{{ p['name'] }}</b>{% if p['revision'] %}<span class="mono pjl-rev">{{ p['revision'] }}</span>{% endif %}</span>
+        <span class="pjl-card__desc">{{ p['description'] or 'Pas de description.' }}</span>
+        {% if m.lines %}
+        <span class="pjl-card__cov"><span>Pièces en stock</span><span class="mono">{{ m.ok }} / {{ m.lines }}</span></span>
+        {{ meter(m) }}
+        {% else %}
+        <span class="pjl-card__cov"><span>Pas encore de BOM</span></span>
+        {% endif %}
+        <span class="pjl-card__foot">
+          <span><b class="mono {{ 'is-ok' if m.buildable else 'is-bad' }}">{{ m.buildable }}</b> réalisable{{ 's' if m.buildable > 1 }}</span>
+          {% if m.cost_per_board %}<span class="mono">{{ '%.2f'|format(m.cost_per_board)|replace('.', ',') }} € / carte</span>{% endif %}
+          <span class="pjl-date">{{ p['updated_at'][8:10] }}/{{ p['updated_at'][5:7] }}/{{ p['updated_at'][2:4] }}</span>
+        </span>
+      </span>
+    </a>
+    {% endfor %}
+  </section>
+
+  {# ───────── Vue avancement : glisser une carte change le statut ───────── #}
+  <section class="pjl-board" data-pjl-board hidden>
+    {% for st in pipeline %}
+    <div class="pjl-col" data-col="{{ st }}" style="--st: {{ colors[st] }}">
+      <div class="pjl-col__head"><i></i><b>{{ status_names[st] }}</b><span class="mono" data-col-count>{{ counts[st] }}</span></div>
+      <div class="pjl-col__list">
+        {% for r in board_rows if r.p['status'] == st %}{% set p = r.p %}{% set m = r.m %}
+        <a class="pjl-kcard" href="{{ url_for('projects.detail', project_id=p['id']) }}" data-pjl-item data-id="{{ p['id'] }}"
+           data-status="{{ p['status'] }}" data-search="{{ r.search }}" data-name="{{ (p['name'] or '')|lower }}"
+           data-updated="{{ p['updated_at'] }}" data-buildable="{{ m.buildable }}"
+           data-url="{{ url_for('projects.set_status', project_id=p['id']) }}">
+          <span class="pjl-card__name"><b>{{ p['name'] }}</b>{% if p['revision'] %}<span class="mono pjl-rev">{{ p['revision'] }}</span>{% endif %}</span>
+          {% if m.lines %}{{ meter(m) }}{% endif %}
+          <span class="pjl-kcard__foot"><span><b class="mono {{ 'is-ok' if m.buildable else 'is-bad' }}">{{ m.buildable }}</b> réalisable{{ 's' if m.buildable > 1 }}</span><span>{{ p['updated_at'][8:10] }}/{{ p['updated_at'][5:7] }}</span></span>
+        </a>
+        {% endfor %}
+        <span class="pjl-col__empty">Glisse un projet ici</span>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  <p class="pjl-hint" data-pjl-board-hint hidden>Glisse une carte d'une colonne à l'autre pour changer le statut du projet. Les projets en échec ou archivés restent accessibles par les filtres, en vue Cartes.</p>
+  <p class="pjl-empty" data-pjl-none hidden>Aucun projet ne correspond.</p>
+
+  {% else %}
+  <div class="empty"><svg class="icon icon-lg"><use href="#i-board"/></svg>
+    <p>Aucun projet pour l'instant. Crée une carte, importe sa BOM KiCad ou JLCPCB : StockElec la relie à ton stock et te dit combien tu peux en fabriquer.</p>
+    <a class="btn" href="{{ url_for('projects.new') }}" style="margin-top: 10px"><svg class="icon"><use href="#i-plus"/></svg> Nouveau projet</a>
+    <a class="btn btn--ghost" href="{{ url_for('kicad_scan.page') }}" style="margin-top: 10px"><svg class="icon"><use href="#i-board"/></svg> Importer mes projets KiCad</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

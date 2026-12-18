@@ -1,0 +1,50 @@
+{# Nomenclature. Les lignes portent qté/stock/prix : le JS recalcule besoin et état pour N cartes
+   et range chaque ligne dans « À traiter » ou « Prêtes ». #}
+{% if rows %}
+<div class="pjd-bomwrap">
+  <table class="pjd-bom" data-bom-table>
+    <thead><tr>
+      <th>Repères</th><th>Composant</th><th>Réf.</th><th>Boîtier</th>
+      <th class="ta-r">/ carte</th><th class="ta-r">Besoin</th><th class="ta-r">Stock</th><th>État</th><th></th>
+    </tr></thead>
+    <tbody data-group="todo">
+      <tr class="pjd-bom__group"><td colspan="9"><span class="is-warn">À traiter</span> <span class="mono" data-group-count></span></td></tr>
+    </tbody>
+    <tbody data-group="ok">
+      <tr class="pjd-bom__group"><td colspan="9"><span class="is-ok">Prêtes</span> <span class="mono" data-group-count></span></td></tr>
+    {% for x in rows %}{% set b = x.r %}
+      <tr class="pjd-line" data-line="{{ b['id'] }}" data-qty="{{ x.qty }}" data-have="{{ '' if x.have is none else x.have }}"
+          data-price="{{ x.price }}" data-linked="{{ 1 if b['component_id'] else 0 }}">
+        <td class="pjd-line__des"><span class="pjd-des">{% for d in (b['designator'] or '—').replace(';', ',').split(',') if d.strip() %}<span class="mono">{{ d.strip() }}</span>{% endfor %}</span></td>
+        <td class="pjd-line__name">
+          {% if b['component_id'] %}<a href="{{ url_for('stock.detail', component_id=b['component_id']) }}">{{ b['comp_desc'] or b['value'] or '—' }}</a>
+          {% else %}<span>{{ b['value'] or '—' }}</span>{% endif %}
+          {% if x.candidates %}
+          <span class="pjd-cands">
+            {% for c in x.candidates %}
+            <button type="button" class="pjd-cand" data-bom-pick="{{ c.id }}" title="Relier à {{ c.description }}">Relier à {{ c.lcsc_part_number or c.description|truncate(24) }} <span class="mono">({{ c.quantity }} en stock)</span></button>
+            {% endfor %}
+          </span>
+          {% endif %}
+        </td>
+        <td class="mono pjd-line__ref">{{ b['lcsc'] or b['comp_lcsc'] or b['mpn'] or '—' }}</td>
+        <td class="mono pjd-line__pkg" title="{{ b['package'] }}">{{ b['package'] or '—' }}</td>
+        <td class="ta-r"><input class="pjd-qty mono" type="number" value="{{ x.qty }}" min="1" data-bom-qty aria-label="Quantité par carte"></td>
+        <td class="ta-r mono pjd-line__need" data-need>{{ x.qty }}</td>
+        <td class="ta-r mono" data-stock>{{ '—' if x.have is none else x.have }}</td>
+        <td class="pjd-line__state"><span class="pjd-linebar"><i data-bar></i></span><span class="pjd-pill" data-pill></span></td>
+        <td class="pjd-line__act">
+          {% if x.place %}<a class="pjd-loc mono" href="{{ url_for('rangement.index', storage=x.place.storage, tray=x.place.tray, hl=x.place.cell) }}" title="Voir dans le rangement">⌖ {{ x.place.loc }}</a>{% endif %}
+          <button class="iconbtn" type="button" data-bom-relink aria-label="{{ 'Changer le composant' if b['component_id'] else 'Relier à un composant' }}" title="{{ 'Changer le composant' if b['component_id'] else 'Relier à un composant' }}"><svg class="icon"><use href="#i-link"/></svg></button>
+          <button class="iconbtn iconbtn--danger" type="button" data-bom-del aria-label="Supprimer la ligne" title="Supprimer la ligne"><svg class="icon"><use href="#i-x"/></svg></button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="pjd-empty"><svg class="icon"><use href="#i-list"/></svg>
+  <p>Aucune ligne. Importe une BOM (KiCad ou JLCPCB en CSV) : les lignes sont reliées automatiquement à ton stock par réf. LCSC ou MPN, et des candidats sont proposés pour les autres.</p>
+</div>
+{% endif %}

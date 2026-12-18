@@ -1,0 +1,64 @@
+/* Design tokens — seule source de vérité des couleurs/espaces/typo.
+   Thème sombre par défaut ; le thème clair surcharge via [data-theme]. */
+:root {
+  color-scheme: dark;
+
+  --bg:         #101216;
+  --surface:    #171a20;
+  --surface-2:  #1d212a;
+  --surface-3:  #242a35;
+  --border:     #272d38;
+  --border-2:   #39414f;
+
+  --text:       #e8eaef;
+  --text-2:     #9aa3b2;
+  --text-3:     #646d7c;
+
+  --accent:      #2bb6a8;
+  --accent-2:    #22978c;
+  --cta:         #6366f1;   /* boutons d'action */
+  --cta-2:       #5457e0;
+  --accent-soft: rgba(43,182,168,.16);
+
+  --ok:        #46c08a;  --ok-soft:     rgba(70,192,138,.16);
+  --warn:      #e0a64a;  --warn-soft:   rgba(224,166,74,.16);
+  --danger:    #e26b5f;  --danger-soft: rgba(226,107,95,.16);
+
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px;
+  --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+
+  --r-sm: 5px;  --r: 8px;  --r-lg: 12px;
+
+  --nav-h: 56px;
+  --maxw: 1320px;
+  --maxw-nav: 1620px;
+  --cell: 92px;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg:         #f5f6f8;
+  --surface:    #ffffff;
+  --surface-2:  #f0f2f5;
+  --surface-3:  #e6e9ee;
+  --border:     #e3e6eb;
+  --border-2:   #ccd1d9;
+
+  --text:       #1b1f27;
+  --text-2:     #555d6a;
+  --text-3:     #8a929f;
+
+  --accent:      #128577;
+  --accent-2:    #0e6c60;
+  --cta:         #5457e0;
+  --cta-2:       #4547c9;
+  --accent-soft: rgba(18,133,119,.12);
+
+  --ok:     #1f9d63;  --ok-soft:     rgba(31,157,99,.12);
+  --warn:   #b27a18;  --warn-soft:   rgba(178,122,24,.12);
+  --danger: #c9483c;  --danger-soft: rgba(201,72,60,.12);
+}

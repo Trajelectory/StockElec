@@ -1,0 +1,19 @@
+{# Champ numérique avec unité ; accepte la notation 4k7, 100n, 3,3… #}
+{% macro field(name, label, value='', unit='', hint='') -%}
+<label class="tl-f">{{ label }}
+  <span class="tl-in"><input name="{{ name }}" value="{{ value }}" inputmode="decimal" autocomplete="off" spellcheck="false" data-in="{{ name }}">{% if unit %}<span>{{ unit }}</span>{% endif %}</span>
+  {% if hint %}<span class="tl-f__hint">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{# Bloc de résultat : libellé, valeur en gros, précision dessous #}
+{% macro res(key, label, extra_class='') -%}
+<div class="tl-res {{ extra_class }}" data-res="{{ key }}"><span class="tl-res__lbl">{{ label }}</span><b data-out>—</b><span class="tl-res__hint" data-hint></span></div>
+{%- endmacro %}
+
+{# Bascule de mode (onglets) #}
+{% macro modes(items) -%}
+<div class="tl-modes" role="tablist">
+  {% for key, label in items %}<button type="button" role="tab" class="{{ 'is-on' if loop.first }}" data-mode="{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>{% endfor %}
+</div>
+{%- endmacro %}

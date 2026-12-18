@@ -1,0 +1,33 @@
+/* Journal de projet (éditeur Quill, look « document ») */
+.nb-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding-top: var(--sp-4); }
+.nb-top__r { display: flex; align-items: center; gap: 14px; }
+.nb-status { font-size: 12.5px; color: var(--text-3); min-width: 90px; text-align: right; }
+.nb-title { font-size: 20px; font-weight: 700; margin: 14px 0; }
+
+.nb-paper { max-width: 880px; margin: 0 auto var(--sp-6); background: #fff; color: #1a1d21;
+  border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+
+/* Barre d'outils Quill : collante en haut du document */
+.nb-paper .ql-toolbar.ql-snow {
+  position: sticky; top: 0; z-index: 5;
+  background: #f3f4f6; border: none; border-bottom: 1px solid #e2e5e9;
+  border-radius: 12px 12px 0 0; padding: 10px 14px;
+}
+.nb-paper .ql-container.ql-snow { border: none; font-size: 15px;
+  font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+.nb-paper .ql-editor { min-height: 62vh; padding: 40px 52px; line-height: 1.65; color: #1a1d21; }
+.nb-paper .ql-editor.ql-blank::before { color: #aeb4bb; font-style: normal; left: 52px; }
+.nb-paper .ql-editor h1 { font-size: 1.9em; margin: .6em 0 .3em; }
+.nb-paper .ql-editor h2 { font-size: 1.5em; margin: .6em 0 .3em; }
+.nb-paper .ql-editor h3 { font-size: 1.22em; margin: .6em 0 .3em; }
+.nb-paper .ql-editor blockquote { border-left: 4px solid #6366f1; color: #41464d; }
+.nb-paper .ql-editor pre.ql-syntax { background: #0f1115; color: #e6e6e6; border-radius: 8px; padding: 14px 16px; }
+.nb-paper .ql-snow .ql-stroke { stroke: #5c636b; }
+.nb-paper .ql-snow .ql-fill { fill: #5c636b; }
+.nb-paper .ql-snow .ql-picker { color: #41464d; }
+.nb-paper .ql-snow.ql-toolbar button:hover .ql-stroke,
+.nb-paper .ql-snow.ql-toolbar button.ql-active .ql-stroke { stroke: #6366f1; }
+.nb-paper .ql-snow.ql-toolbar button:hover .ql-fill,
+.nb-paper .ql-snow.ql-toolbar button.ql-active .ql-fill { fill: #6366f1; }
+
+@media (max-width: 640px) { .nb-paper .ql-editor { padding: 24px 20px; } .nb-paper .ql-editor.ql-blank::before { left: 20px; } }

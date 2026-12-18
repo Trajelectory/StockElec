@@ -1,0 +1,7 @@
+/* Étiquette et conteneur défilant partagés par plusieurs pages.
+   La liste du stock a ses propres styles : stock-list.css. */
+
+.tag { display: inline-flex; align-items: center; padding: 2px 7px; font-size: 10.5px; font-weight: 600;
+  border-radius: 5px; text-transform: uppercase; letter-spacing: .02em; }
+
+.table-wrap { overflow-x: auto; }

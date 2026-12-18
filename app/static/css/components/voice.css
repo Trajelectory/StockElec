@@ -1,0 +1,34 @@
+/* Commande vocale : panneau en bas à droite, bouton micro de la barre du haut */
+[data-voice][data-mode="rec"] { color: var(--danger); background: var(--danger-soft); }
+[data-voice][data-mode="busy"] { color: var(--accent); }
+
+.vx {
+  position: fixed; z-index: 60; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: min(440px, calc(100vw - 32px)); max-height: min(70vh, 560px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--border-2); border-radius: var(--r-lg);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28); padding: var(--sp-3) var(--sp-4); display: grid; gap: var(--sp-2);
+}
+.vx[hidden] { display: none; }
+.vx__tete { display: flex; align-items: center; gap: var(--sp-2); }
+.vx__etat { flex: 1; font-weight: 600; font-size: 14px; }
+.vx[data-mode="rec"] .vx__etat { color: var(--danger); }
+.vx[data-mode="ok"] .vx__etat { color: var(--ok); }
+.vx[data-mode="err"] .vx__etat { color: var(--warn); }
+.vx__ico { border: 0; background: transparent; color: var(--text-2); cursor: pointer; font-size: 15px; width: 32px; height: 32px; border-radius: var(--r-sm); }
+.vx__ico:hover { background: var(--surface-2); color: var(--text); }
+.vx__niveau { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.vx__niveau i { display: block; height: 100%; width: 0; background: var(--danger); transition: width .08s linear; }
+.vx:not([data-mode="rec"]) .vx__niveau { display: none; }
+.vx__entendu { margin: 0; color: var(--text-2); font-style: italic; font-size: 14px; }
+.vx__entendu:empty, .vx__dit:empty, .vx__res:empty { display: none; }
+.vx__dit { margin: 0; font-size: 16px; line-height: 1.45; }
+.vx__res { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.vx__res li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 3.5em; gap: var(--sp-2); align-items: baseline;
+  padding: 5px 0; border-top: 1px solid var(--border); }
+.vx__res a { color: var(--text); overflow-wrap: anywhere; }
+.vx__res span { color: var(--text-2); white-space: nowrap; }
+.vx__q { text-align: right; font-variant-numeric: tabular-nums; }
+.vx__q.is-zero { color: var(--danger); }
+.vx__pied { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.vx__aide { color: var(--text-3); font-size: 12px; margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .vx__niveau i { transition: none; } }

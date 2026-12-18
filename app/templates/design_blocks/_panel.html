@@ -1,0 +1,91 @@
+{# Panneau de détail d'un bloc, chargé à la sélection d'une carte. #}
+{% set bid = block['id'] %}
+<div class="blk-prev" data-blk-prev>
+  {% if sch_file %}
+  <kicanvas-embed src="{{ url_for('design_blocks.view_file', block_id=bid, file_id=sch_file['id'], filename=sch_file['filename']) }}" controls="basic" controlslist="nodownload nofullscreen" data-blk-canvas></kicanvas-embed>
+  {% elif block['thumbnail'] %}<img src="{{ url_for('design_blocks.thumbnail_img', block_id=bid) }}" alt="">
+  {% else %}<svg class="icon"><use href="#i-board"/></svg>{% endif %}
+  {% if sch_file %}
+  <span class="blk-prev__tabs">
+    <button type="button" class="is-on" data-blk-view="{{ url_for('design_blocks.view_file', block_id=bid, file_id=sch_file['id'], filename=sch_file['filename']) }}">Schéma</button>
+    {% if pcb_file %}<button type="button" data-blk-view="{{ url_for('design_blocks.view_file', block_id=bid, file_id=pcb_file['id'], filename=pcb_file['filename']) }}">PCB</button>{% endif %}
+    <button type="button" data-blk-full title="Plein écran" aria-label="Plein écran">⤢</button>
+  </span>
+  {% endif %}
+</div>
+
+<div class="blk-panel__body">
+  <div class="blk-panel__id">
+    <span class="blk-panel__name"><b>{{ block['name'] }}</b>
+      {% if sync == 'ok' %}<span class="blk-pill blk-pill--ok" title="Présent dans la bibliothèque de blocs de KiCad">✓ dans KiCad</span>
+      {% elif sync == 'stale' %}<span class="blk-pill blk-pill--warn" title="Un fichier a changé depuis la dernière synchronisation">à resynchroniser</span>
+      {% elif sync == 'missing' %}<span class="blk-pill blk-pill--off" title="Synchronise pour le retrouver dans KiCad">pas encore dans KiCad</span>{% endif %}
+    </span>
+    {% if block['description'] %}<span class="blk-muted">{{ block['description'] }}</span>{% endif %}
+    {% if tags %}<span class="blk-tags">{% for t in tags %}<span class="blk-tag">{{ t }}</span>{% endfor %}</span>{% endif %}
+  </div>
+
+  <section class="blk-sec">
+    <span class="blk-sec__head"><span class="blk-lbl">Composants du bloc</span>
+      {% if parts %}<span class="blk-muted">lus dans {{ sch_file['filename'] }}</span>{% endif %}</span>
+    {% if parts %}
+    <div class="blk-parts">
+      {% for p in parts %}
+      <div class="blk-part">
+        <span class="blk-part__ref mono" title="{{ p.refs|join(', ') }}">{{ p.refs[0] }}{% if p.count > 1 %}<i>×{{ p.count }}</i>{% endif %}</span>
+        <span class="blk-part__name">
+          {% if p.component_id %}<a href="{{ url_for('stock.detail', component_id=p.component_id) }}">{{ p.label }}</a>{% else %}<span>{{ p.label }}</span>{% endif %}
+          <span class="mono">{{ p.lcsc or p.mpn or p.value }}{% if p.component_id %} · {{ p.quantity }} en stock{% endif %}</span>
+        </span>
+        <span class="blk-pill blk-pill--{{ p.tone }}">{{ p.state_text }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% if n_missing %}
+    <a class="btn btn--ghost btn--sm blk-order" href="{{ url_for('orders.new', source='block', block=bid, vendor='LCSC') }}">
+      <svg class="icon"><use href="#i-package"/></svg> {{ 'Commander les %d pièces qui manquent'|format(n_missing) if n_missing > 1 else 'Commander la pièce qui manque' }}</a>
+    {% else %}
+    <span class="blk-ready">✓ Tout est en stock : prêt à câbler</span>
+    {% endif %}
+    {% if has_new %}<span class="blk-muted">« Pas dans le stock » : aucune réf. LCSC, MPN ou valeur + boîtier ne correspond à un composant de ton stock.</span>{% endif %}
+    {% elif sch_file %}
+    <span class="blk-muted">{{ 'Schéma illisible : ' if unreadable else 'Aucun composant trouvé dans ' }}{{ sch_file['filename'] }}.</span>
+    {% else %}
+    <span class="blk-muted">Ajoute le <code>.kicad_sch</code> du bloc : StockElec y lit les composants et te dit ce qui manque dans ton stock.</span>
+    {% endif %}
+  </section>
+
+  <section class="blk-sec">
+    <span class="blk-lbl">Fichiers</span>
+    {% if files %}
+    <div class="blk-files">
+      {% for f in files %}
+      <div class="blk-file">
+        <span class="blk-file__kind mono">{{ file_kind_map.get(f['kind'], f['kind']) }}</span>
+        <a class="blk-file__name mono" href="{{ url_for('design_blocks.download_file', block_id=bid, file_id=f['id']) }}" title="Télécharger">{{ f['filename'] }}</a>
+        <span class="blk-muted">{{ f['size']|filesizeformat }}</span>
+        <form method="post" action="{{ url_for('design_blocks.delete_file', block_id=bid, file_id=f['id']) }}" data-blk-confirm="Supprimer {{ f['filename'] }} ?">
+          <button class="blk-x" type="submit" title="Supprimer ce fichier" aria-label="Supprimer {{ f['filename'] }}"><svg class="icon"><use href="#i-x"/></svg></button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<span class="blk-muted">Aucun fichier pour l'instant.</span>{% endif %}
+  </section>
+
+  <div class="blk-acts">
+    {% if files %}<a class="btn btn--sm" href="{{ url_for('design_blocks.download_block', block_id=bid) }}"><svg class="icon"><use href="#i-download"/></svg> Télécharger{{ ' (.zip)' if files|length > 1 }}</a>{% endif %}
+    <a class="btn btn--ghost btn--sm" href="{{ url_for('design_blocks.edit', block_id=bid) }}"><svg class="icon"><use href="#i-edit"/></svg> Modifier</a>
+    <form method="post" action="{{ url_for('design_blocks.upload_file', block_id=bid) }}" enctype="multipart/form-data" data-blk-autosubmit>
+      <label class="btn btn--ghost btn--sm"><svg class="icon"><use href="#i-upload"/></svg> Ajouter des fichiers
+        <input type="file" name="file" multiple hidden accept=".kicad_sch,.kicad_pcb,.json,.zip"></label>
+    </form>
+    <form method="post" action="{{ url_for('design_blocks.upload_thumbnail', block_id=bid) }}" enctype="multipart/form-data" data-blk-autosubmit>
+      <label class="btn btn--ghost btn--sm"><svg class="icon"><use href="#i-image"/></svg> {{ 'Changer la vignette' if block['thumbnail'] else 'Vignette' }}
+        <input type="file" name="thumbnail" accept="image/*" hidden></label>
+    </form>
+    <form method="post" action="{{ url_for('design_blocks.delete', block_id=bid) }}" data-blk-confirm="Supprimer le bloc « {{ block['name'] }} » et tous ses fichiers ?" class="blk-acts__end">
+      <button class="btn btn--ghost btn--sm blk-danger" type="submit"><svg class="icon"><use href="#i-trash"/></svg> Supprimer</button>
+    </form>
+  </div>
+</div>

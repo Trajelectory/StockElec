@@ -1,0 +1,42 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% block tool %}
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Formules de base</h2>
+    <div class="fc-cards">
+      <div class="fc-card"><b>Loi d'Ohm</b>{{ formula('U = R × I') }}</div>
+      <div class="fc-card"><b>Puissance</b>{{ formula('P = U × I = R × I² = U² / R') }}</div>
+      <div class="fc-card"><b>Résistances en série</b>{{ formula('R = R1 + R2 + …') }}</div>
+      <div class="fc-card"><b>Résistances en parallèle</b>{{ formula('R = R1 × R2 / (R1 + R2)', 'pour deux ; sinon 1/R = 1/R1 + 1/R2 + …') }}</div>
+      <div class="fc-card"><b>Condensateurs</b>{{ formula('parallèle : C = C1 + C2', 'série : 1/C = 1/C1 + 1/C2 (l\'inverse des résistances)') }}</div>
+      <div class="fc-card"><b>Pont diviseur</b>{{ formula('Vout = Vin × R2 / (R1 + R2)', 'à vide : la charge en sortie fait baisser Vout') }}</div>
+      <div class="fc-card"><b>Constante de temps RC</b>{{ formula('τ = R × C', '63 % en τ, ≈ 99 % en 5τ') }}</div>
+      <div class="fc-card"><b>Réactance</b>{{ formula('XC = 1 / (2π f C)  ·  XL = 2π f L') }}</div>
+      <div class="fc-card"><b>Résonance LC</b>{{ formula('f = 1 / (2π √(L C))') }}</div>
+      <div class="fc-card"><b>Décibels</b>{{ formula('tension : 20 log(V2/V1)  ·  puissance : 10 log(P2/P1)', '−3 dB ≈ ×0,707 en tension ; ×2 en tension = +6 dB') }}</div>
+      <div class="fc-card"><b>Énergie</b>{{ formula('condensateur : E = ½ C U²  ·  batterie : Wh = V × Ah') }}</div>
+      <div class="fc-card"><b>Autonomie</b>{{ formula('heures ≈ capacité (mAh) / courant moyen (mA)', 'garde une marge : la capacité baisse au froid et en fin de vie') }}</div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Préfixes</h2>
+    <div class="fc-prefixes">
+      {% for sym, name, pow in [('G', 'giga', '10⁹'), ('M', 'méga', '10⁶'), ('k', 'kilo', '10³'), ('m', 'milli', '10⁻³'), ('µ', 'micro', '10⁻⁶'), ('n', 'nano', '10⁻⁹'), ('p', 'pico', '10⁻¹²')] %}
+      <div class="fc-prefix"><b class="mono">{{ sym }}</b><span>{{ name }}</span><span class="mono">{{ pow }}</span></div>
+      {% endfor %}
+    </div>
+    <span class="tl-muted">Sur les schémas, le préfixe remplace la virgule : 4k7 = 4,7 kΩ, 2R2 = 2,2 Ω, 4n7 = 4,7 nF. 1 µF = 1 000 nF = 1 000 000 pF.</span>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Réflexes de conception</h2>
+    <div class="fc-notes">
+      {% call note('astuce', 'Toujours vérifier dans la datasheet') %}Brochage (surtout en SOT-23, qui varie d'un composant à l'autre), tension max, courant max, puissance, température. Les valeurs « typiques » ne sont pas garanties : dimensionne avec les « max ».{% endcall %}
+      {% call note('astuce', 'Garder de la marge') %}Règle d'usage : condensateurs à une tension nominale nettement au-dessus de la tension de service, résistances à une puissance au moins double de celle calculée, régulateurs loin de leur limite thermique.{% endcall %}
+      {% call note('info', 'Les autres fiches') %}<a href="{{ url_for('tools.tool', slug='fiche-aop') }}">AOP</a> · <a href="{{ url_for('tools.tool', slug='fiche-ne555') }}">NE555</a> · <a href="{{ url_for('tools.tool', slug='fiche-transistors') }}">Transistors</a> · <a href="{{ url_for('tools.tool', slug='fiche-alimentation') }}">Alimentation</a> · <a href="{{ url_for('tools.tool', slug='fiche-numerique') }}">Bus et niveaux logiques</a> · <a href="{{ url_for('tools.tool', slug='fiche-passifs') }}">Composants passifs</a>{% endcall %}
+    </div>
+  </section>
+</div>
+{% endblock %}

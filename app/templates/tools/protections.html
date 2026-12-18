@@ -1,0 +1,75 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_fiche.html' import note, sources %}
+{% import 'tools/_schema.html' as sc %}
+{% block tool %}
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Contre l'alimentation branchée à l'envers</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Diode en série : simple et sûre, mais elle chute 0,3 à 1 V et chauffe avec le courant', 320, 120) %}
+        {{ sc.pin(20, 40) }}{{ sc.lbl(16, 26, '+', 'accent') }}{{ sc.pin(20, 100) }}{{ sc.lbl(16, 88, '−', 'small') }}
+        {{ sc.wire('M23 40H100M140 40H220M23 100H255V86') }}
+        {{ sc.diode(100, 40, 0, 'schottky') }}{{ sc.lbl(120, 64, 'Schottky', 'small', 'middle') }}
+        {{ sc.ic(220, 26, 70, 60, 'Montage') }}
+      {% endcall %}
+      {% call sc.fig('MOSFET canal P : grille vers le −, presque aucune perte (I² × RDS(on)). Zener si la tension dépasse le VGS max', 340, 150) %}
+        {{ sc.pin(20, 40) }}{{ sc.lbl(16, 26, '+', 'accent') }}{{ sc.pin(20, 135) }}{{ sc.lbl(16, 123, '−', 'small') }}
+        {{ sc.wire('M23 40H126M174 40H250M23 135H285V86') }}
+        {{ sc.mos(150, 46, -90, p=True) }}
+        {{ sc.lbl(118, 32, 'D', 'small') }}{{ sc.lbl(176, 32, 'S', 'small') }}{{ sc.lbl(140, 80, 'G', 'small', 'end') }}
+        {{ sc.wire('M150 70V80') }}{{ sc.node(150, 80) }}{{ sc.res(150, 80, 90) }}{{ sc.wire('M150 120V135') }}{{ sc.node(150, 135) }}{{ sc.lbl(160, 104, 'R', 'small') }}
+        {{ sc.node(210, 40) }}{{ sc.diode(210, 80, -90, 'zener') }}{{ sc.wire('M210 80H150') }}{{ sc.lbl(200, 64, 'zener', 'small', 'end') }}
+        {{ sc.ic(250, 26, 70, 60, 'Montage') }}
+      {% endcall %}
+    </div>
+    <div class="fc-table fc-table--4">
+      <div class="fc-tr fc-th"><span></span><span>Diode en série</span><span>MOSFET canal P</span><span>Fusible + diode en parallèle</span></div>
+      <div class="fc-tr"><span>Principe</span><span>la diode bloque le courant à l'envers</span><span>le MOSFET ne conduit que dans le bon sens</span><span>à l'envers, la diode conduit et fait fondre le fusible</span></div>
+      <div class="fc-tr"><span>Pertes</span><span>chute × courant : 0,5 W à 1 A pour 0,5 V</span><span>I² × RDS(on), souvent négligeable</span><span>aucune en marche normale</span></div>
+      <div class="fc-tr"><span>Pour</span><span>petits courants, montage le plus simple</span><span>batteries, courants forts, quand chaque volt compte</span><span>quand une chute est impossible et un fusible acceptable</span></div>
+      <div class="fc-tr"><span>Après l'erreur</span><span>rien à changer</span><span>rien à changer</span><span>fusible à remplacer (ou réarmable)</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Contre les surtensions et les courts-circuits</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Fusible puis diode TVS : la TVS écrête les pointes ; si la surtension dure, elle conduit et le fusible coupe', 330, 140) %}
+        {{ sc.pin(20, 40) }}{{ sc.lbl(16, 26, '+', 'accent') }}{{ sc.pin(20, 115) }}{{ sc.lbl(16, 103, '−', 'small') }}
+        {{ sc.fuse(40, 40) }}{{ sc.lbl(60, 62, 'fusible', 'small', 'middle') }}
+        {{ sc.wire('M23 40H40M80 40H240M150 40V60M150 100V115M23 115H275V86') }}
+        {{ sc.node(150, 40) }}{{ sc.diode(150, 100, -90, 'zener') }}{{ sc.node(150, 115) }}{{ sc.lbl(162, 84, 'TVS', 'small') }}
+        {{ sc.ic(240, 26, 70, 60, 'Montage') }}
+      {% endcall %}
+      {% call sc.fig('Protection ESD d\'un port USB : la puce se place juste derrière le connecteur, avant les pistes vers le micro', 360, 150) %}
+        {{ sc.ic(20, 28, 54, 70, 'USB') }}
+        {{ sc.wire('M74 48H280M74 78H280') }}{{ sc.lbl(84, 42, 'D+', 'small') }}{{ sc.lbl(84, 72, 'D−', 'small') }}
+        {{ sc.node(130, 48) }}{{ sc.node(150, 78) }}{{ sc.wire('M130 48V108M150 78V108') }}
+        {{ sc.ic(110, 108, 60, 26, 'ESD') }}{{ sc.wire('M170 121H190') }}{{ sc.gnd(190, 121) }}
+        {{ sc.ic(280, 28, 60, 70, 'Micro') }}
+        {{ sc.lbl(140, 146, 'ex. USBLC6-2', 'small', 'middle') }}
+      {% endcall %}
+    </div>
+    <div class="fc-cards">
+      <div class="fc-card"><b>Fusible ou fusible réarmable</b><span>Calibre au-dessus du courant normal le plus fort, avec de la marge pour l'appel de courant au démarrage (condensateurs, moteurs). Un fusible réarmable (PTC) a deux valeurs : le courant qu'il laisse passer sans couper, et celui à partir duquel il coupe ; il se réarme en refroidissant.</span></div>
+      <div class="fc-card"><b>Diode TVS</b><span>Sa tension de travail (VRWM) doit être au moins égale à ta tension normale la plus haute. Exemple SMBJ5.0A pour un 5 V : VRWM 5 V, elle écrête à 9,2 V au plus pour une pointe de 65,3 A, 600 W de crête.</span></div>
+      <div class="fc-card"><b>ESD sur les connecteurs</b><span>Tout ce qu'un doigt ou un câble touche (USB, boutons déportés, connecteurs de capteurs) peut recevoir une décharge électrostatique. Une puce de protection ESD au plus près du connecteur la dévie vers la masse avant qu'elle n'atteigne le micro.</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'MOSFET de protection monté à l\'envers') %}Le MOSFET contient une diode interne (entre drain et source). Monté dans le mauvais sens, elle conduit en permanence et la protection ne protège plus rien. Le sens est celui du schéma : drain côté entrée, source côté montage.{% endcall %}
+      {% call note('piege', 'TVS trop juste') %}Une TVS dont la tension de travail est sous ta tension normale conduit déjà un peu en marche normale : elle chauffe et vide une batterie. Prends la valeur de VRWM égale ou juste au-dessus.{% endcall %}
+      {% call note('astuce', 'La diode en série a un avantage') %}Elle bloque aussi le retour de courant vers l'alimentation (deux alimentations en parallèle, batterie qui se vide dans un chargeur éteint). Le MOSFET canal P, lui, conduit dans les deux sens une fois passant.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Infineon, application note « Reverse Battery Protection » — diode série, MOSFET canal P (grille vers la masse, zener de grille, sens de montage)', 'https://www.mikrocontroller.net/attachment/79209/Reverse_Battery_Protection.pdf'),
+    ('Littelfuse SMBJ5.0A (fiche Digi-Key) — VRWM 5 V, écrêtage 9,2 V à 65,3 A, 600 W', 'https://www.digikey.com/en/products/detail/littelfuse-inc/SMBJ5-0A/285950'),
+    ('Calibres de fusible, ESD : règles d\'usage, à adapter avec la datasheet du composant choisi', ''),
+  ]) }}
+</div>
+{% endblock %}

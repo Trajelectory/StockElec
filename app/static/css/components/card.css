@@ -1,0 +1,14 @@
+.panel { margin-top: var(--sp-5); }
+
+.empty {
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-4);
+  padding: 80px 20px; color: var(--text-3);
+  border: 1px dashed var(--border-2); border-radius: var(--r-lg);
+}
+.empty .icon-lg { width: 40px; height: 40px; opacity: .5; }
+
+.flashes { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-4) 0; }
+.flash { padding: 10px 14px; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface-2); }
+.flash--success { border-color: transparent; background: var(--ok-soft); color: var(--ok); }
+.flash--danger  { border-color: transparent; background: var(--danger-soft); color: var(--danger); }
+.flash--warning { border-color: transparent; background: var(--warn-soft); color: var(--warn); }

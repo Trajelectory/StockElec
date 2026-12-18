@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+{% block title %}Stock · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+{% import 'stock/_list_macros.html' as m with context %}
+
+<div class="stl" data-stl>
+
+  {# ───────── En-tête ───────── #}
+  <div class="stl-head">
+    <div>
+      <h1 class="stl-title">Stock</h1>
+      <span class="stl-sub"><b class="mono">{{ stats.total }}</b> références · <b class="mono">{{ '{:,}'.format(stats.pieces).replace(',', ' ') }}</b> pièces · valeur <b class="mono">{{ stats.value | round | int }} €</b></span>
+    </div>
+    <span class="stl-head__acts">
+      {% if stats.alert %}<a class="btn btn--ghost btn--sm" href="{{ url_for('stock.reorder') }}"><svg class="icon"><use href="#i-download"/></svg> Réapprovisionner <b class="mono stl-warn">{{ stats.alert }}</b></a>{% endif %}
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('stock.export_csv', **pagination_args) }}" title="Exporter la vue en cours"><svg class="icon"><use href="#i-file"/></svg> CSV</a>
+      <a class="btn btn--sm" href="{{ url_for('enrichment.add') }}"><svg class="icon"><use href="#i-plus"/></svg> Ajouter un composant</a>
+    </span>
+  </div>
+
+  {# ───────── Recherche : comprend 10k, 4k7, 100n, 0603… ───────── #}
+  <form class="stl-search" method="get" action="{{ url_for('stock.index') }}" role="search">
+    {% for k in ('cat', 'state', 'sort', 'order', 'view', 'per_page') if pagination_args.get(k) %}
+    <input type="hidden" name="{{ k }}" value="{{ pagination_args[k] }}">{% endfor %}
+    {% if args.group %}<input type="hidden" name="group" value="1">{% endif %}
+    <label class="stl-search__box {{ 'is-active' if args.q }}">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ args.q }}" data-stl-search autocomplete="off"
+             placeholder="« 10k 0603 », « 4k7 », « 100n », « SOIC-8 », un MPN ou une réf. LCSC…" aria-label="Chercher dans le stock">
+      <kbd>/</kbd>
+    </label>
+    {% if query.tokens and (query.values or query.packages) %}
+    <span class="stl-understood">Compris :
+      {% for t in query.tokens %}<span class="stl-token stl-token--{{ {'Valeur': 'value', 'Boîtier': 'pkg'}.get(t.kind, 'text') }}"><i>{{ t.kind }}</i> <b class="mono">{{ t.text }}</b></span>{% endfor %}
+      <a href="{{ list_url(q=None, page=None) }}">Effacer</a>
+    </span>
+    {% endif %}
+  </form>
+
+  {# ───────── États + affichage ───────── #}
+  <div class="stl-bar">
+    <nav class="stl-chips" aria-label="État du stock">
+      {% for key, label, color in states %}
+      <a class="stl-chip {{ 'is-on' if args.state == key }}" href="{{ list_url(state=key or None, page=None) }}"><i style="background: {{ color }}"></i>{{ label }} <b>{{ counts[key] }}</b></a>
+      {% endfor %}
+      {% if args.state in hidden_states %}{% set hs = hidden_states[args.state] %}
+      <a class="stl-chip is-on" href="{{ list_url(state=None, page=None) }}"><i style="background: {{ hs[1] }}"></i>{{ hs[0] }} <b>{{ counts[args.state] }}</b> ✕</a>
+      {% endif %}
+    </nav>
+    <span class="stl-bar__right">
+      <label class="stl-sort">Trier
+        <select data-stl-nav aria-label="Trier par">
+          {% for key, label in sorts.items() %}<option value="{{ list_url(sort=key, order=sort_orders[key], page=None) }}" {{ 'selected' if args.sort == key }}>{{ label }}</option>{% endfor %}
+        </select>
+        <a class="stl-sort__dir" href="{{ list_url(order='asc' if args.order == 'desc' else 'desc', page=None) }}" title="Inverser l'ordre" aria-label="Inverser l'ordre">{{ '↑' if args.order == 'asc' else '↓' }}</a>
+      </label>
+      <a class="stl-chip {{ 'is-on' if args.group }}" href="{{ list_url(group=not args.group, page=None) }}">Grouper par catégorie</a>
+      <span class="stl-seg" role="group" aria-label="Affichage">
+        <a class="{{ 'is-on' if args.view == 'list' }}" href="{{ list_url(view='list') }}"><svg class="icon"><use href="#i-list"/></svg> Liste</a>
+        <a class="{{ 'is-on' if args.view == 'cards' }}" href="{{ list_url(view='cards') }}"><svg class="icon"><use href="#i-grid"/></svg> Cartes</a>
+      </span>
+    </span>
+  </div>
+
+  <div class="stl-layout" data-stl-layout>
+
+    {# ───────── Catégories ───────── #}
+    <aside class="stl-cats" aria-label="Catégories">
+      <span class="stl-lbl">Catégories</span>
+      <a class="stl-cat {{ 'is-on' if not args.cat }}" href="{{ list_url(cat=None, page=None) }}"><span class="stl-cat__name">Toutes</span><span class="mono">{{ stats.total }}</span></a>
+      {% for c in cat_tree if c.total %}{{ m.catnode(c, 0) }}{% endfor %}
+    </aside>
+
+    {# ───────── Liste ───────── #}
+    <section class="stl-main">
+      {% if rows %}
+        {% if args.view == 'cards' %}
+        <div class="stl-cards">
+          {% for r in rows %}
+          {% if args.group and (loop.first or r.category != loop.previtem.category) %}<div class="stl-cards__group"><i style="background: {{ r.color }}"></i>{{ r.category or 'Sans catégorie' }}</div>{% endif %}
+          {{ m.card(r) }}
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="stl-tablewrap">
+          <table class="stl-table">
+            <thead><tr>
+              <th class="stl-c-check"><input type="checkbox" class="stl-check" data-stl-all aria-label="Tout sélectionner"></th>
+              <th class="stl-c-thumb"></th>
+              <th>{{ m.sort_th('description', 'Composant') }}</th>
+              <th class="stl-c-value">Valeur</th>
+              <th class="stl-c-pkg">Boîtier</th>
+              <th class="stl-c-loc">{{ m.sort_th('location', 'Place') }}</th>
+              <th class="stl-c-refs" title="{{ suppliers|map(attribute='name')|join(' · ') }}">Réf.</th>
+              <th class="stl-c-kicad" title="Symbole · Empreinte · Modèle 3D · Simulation">KiCad</th>
+              <th class="stl-c-stock">{{ m.sort_th('quantity', 'Stock') }}</th>
+              <th class="stl-c-price">{{ m.sort_th('price', 'Prix') }}</th>
+            </tr></thead>
+            <tbody>
+              {% for r in rows %}
+              {% if args.group and (loop.first or r.category != loop.previtem.category) %}
+              <tr class="stl-group"><td colspan="10"><i style="background: {{ r.color }}"></i>{{ r.category or 'Sans catégorie' }}</td></tr>
+              {% endif %}
+              {{ m.row(r) }}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      {% else %}
+        <div class="stl-empty">
+          <svg class="icon icon-lg"><use href="#i-box"/></svg>
+          {% if args.q %}
+          <b>Rien ne correspond à « {{ args.q }} ».</b>
+          <span>Vérifie les filtres actifs, ou cherche la pièce chez LCSC puis ajoute-la avec sa réf.</span>
+          <span class="stl-empty__acts">
+            {% if args.state or args.cat %}<a class="btn btn--ghost btn--sm" href="{{ list_url(state=None, cat=None, page=None) }}">Chercher dans tout le stock</a>{% endif %}
+            <a class="btn btn--ghost btn--sm" href="https://www.lcsc.com/search?q={{ args.q | urlencode }}" target="_blank" rel="noopener">Chercher chez LCSC <svg class="icon"><use href="#i-external"/></svg></a>
+            <a class="btn btn--sm" href="{{ url_for('enrichment.add') }}"><svg class="icon"><use href="#i-plus"/></svg> Ajouter un composant</a>
+          </span>
+          {% else %}
+          <b>Aucun composant ici.</b>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {# Barre de sélection #}
+      <div class="stl-selbar" data-stl-selbar hidden>
+        <b><span data-stl-count>0</span> sélectionné<span data-stl-plural>s</span></b>
+        <button type="button" class="stl-link" data-stl-clear>Effacer</button>
+        <span class="stl-selbar__acts">
+          <button type="button" class="btn btn--ghost btn--sm" data-stl-labels><svg class="icon"><use href="#i-tag"/></svg> Étiquettes</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-stl-csv data-url="{{ url_for('stock.export_csv') }}"><svg class="icon"><use href="#i-file"/></svg> CSV</button>
+          <form class="stl-selbar__cat" method="post" action="{{ url_for('stock.bulk') }}">
+            <input type="hidden" name="action" value="category"><input type="hidden" name="ids" data-stl-ids>
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <select name="category_id" aria-label="Nouvelle catégorie" required>
+              <option value="">Changer de catégorie…</option>
+              {% for c in all_categories %}<option value="{{ c['id'] }}">{{ c['full_path'] }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn--ghost btn--sm">OK</button>
+          </form>
+          <form method="post" action="{{ url_for('stock.bulk') }}" data-confirm="Supprimer définitivement les composants sélectionnés ? Leur case de rangement sera libérée.">
+            <input type="hidden" name="action" value="delete"><input type="hidden" name="ids" data-stl-ids>
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <button type="submit" class="btn btn--ghost btn--sm stl-danger"><svg class="icon"><use href="#i-trash"/></svg> Supprimer</button>
+          </form>
+        </span>
+      </div>
+
+      <div class="stl-foot">
+        <span>{% if pg.total %}<b class="mono">{{ pg.start }}–{{ pg.end }}</b> sur <b class="mono">{{ pg.total }}</b>{% endif %}</span>
+        {% include 'partials/_pagination.html' %}
+        <span class="stl-perpage">{% for opt in pg.options %}<a class="{{ 'is-on' if opt == pg.per_page }}" href="{{ list_url(per_page=opt, page=None) }}">{{ opt }}</a>{% endfor %} par page</span>
+        <span class="stl-keys">Clic : aperçu · double-clic : fiche · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>+</kbd><kbd>−</kbd> quantité · <kbd>X</kbd> cocher</span>
+      </div>
+    </section>
+
+    {# ───────── Aperçu (chargé à la demande) ───────── #}
+    <aside class="stl-peek" data-stl-peek hidden aria-label="Aperçu du composant"></aside>
+  </div>
+</div>
+{% endblock %}

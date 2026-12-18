@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}Étiquettes · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+{% block content %}
+<div class="lb" data-lb>
+  <div class="lb-head">
+    <h1 class="lb-title">Étiquettes</h1>
+    <span class="lb-stats">
+      <b class="mono">{{ models|length }}</b> modèle{{ 's' if models|length > 1 }}
+      {% if never_printed %}<span class="lb-sep">·</span><b class="mono lb-warn">{{ never_printed }}</b> composant{{ 's' if never_printed > 1 }} jamais étiqueté{{ 's' if never_printed > 1 }}{% endif %}
+    </span>
+    <span class="lb-head__right">
+      {% if never_printed %}
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('labels.print_page', source='new') }}"><svg class="icon"><use href="#i-file"/></svg> Imprimer les {{ never_printed }} manquantes</a>
+      {% endif %}
+      <button class="btn btn--sm" type="button" data-lb-new-toggle><svg class="icon"><use href="#i-plus"/></svg> Nouveau modèle</button>
+    </span>
+  </div>
+
+  <div class="lb-body">
+    <section class="lb-grid" data-lb-grid>
+      {% for m in models %}
+      <article class="lb-card" data-model="{{ m.id }}">
+        <a class="lb-card__thumb" href="{{ url_for('labels.edit', model_id=m.id) }}" aria-label="Modifier « {{ m.name }} »"><span data-lb-thumb></span></a>
+        <div class="lb-card__body">
+          <div class="lb-card__top">
+            <a class="lb-card__name" href="{{ url_for('labels.edit', model_id=m.id) }}">{{ m.name }}</a>
+            <span class="mono lb-card__size">{{ ('%g'|format(m.layout.canvas.w))|replace('.', ',') }} × {{ ('%g'|format(m.layout.canvas.h))|replace('.', ',') }} mm</span>
+          </div>
+          <div class="lb-tags">
+            {% for key, label in usages.items() if defaults.get(key) == m.id %}<span class="lb-tag lb-tag--def">Par défaut · {{ label }}</span>{% endfor %}
+            <span class="lb-tag">{{ m.layout.blocks|length }} élément{{ 's' if m.layout.blocks|length > 1 }}</span>
+          </div>
+          <div class="lb-card__foot">
+            <span class="lb-hint">Modifié le {{ (m.updated_at or '')[:10] }}</span>
+            <span class="lb-card__acts">
+              <a class="lb-ib" href="{{ url_for('labels.print_page', model=m.id) }}" title="Imprimer avec ce modèle" aria-label="Imprimer avec ce modèle"><svg class="icon"><use href="#i-file"/></svg></a>
+              <button class="lb-ib" type="button" data-lb-dup="{{ m.id }}" title="Dupliquer" aria-label="Dupliquer"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="lb-ib lb-ib--danger" type="button" data-lb-del="{{ m.id }}" data-name="{{ m.name }}" title="Supprimer" aria-label="Supprimer"{{ ' disabled' if models|length <= 1 }}><svg class="icon"><use href="#i-trash"/></svg></button>
+            </span>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+
+    <aside class="lb-side">
+      <div class="lb-panel lb-new" data-lb-new hidden>
+        <b>Nouveau modèle — quel format ?</b>
+        <div class="lb-formats" data-lb-formats></div>
+        <div class="lb-custom">
+          <label>Largeur <span class="lb-num"><input type="number" min="5" max="300" step="0.5" value="50" data-lb-w><span>mm</span></span></label>
+          <label>Hauteur <span class="lb-num"><input type="number" min="5" max="300" step="0.5" value="30" data-lb-h><span>mm</span></span></label>
+        </div>
+        <label class="lb-namefield">Nom <input type="text" maxlength="80" value="Nouveau modèle" data-lb-name></label>
+        <button class="btn" type="button" data-lb-create>Créer et ouvrir l'éditeur</button>
+      </div>
+
+      <div class="lb-panel">
+        <b>Modèle utilisé par défaut</b>
+        <p class="lb-hint">Depuis une fiche ou un plateau, StockElec choisit le modèle selon la taille du bac du composant. « Automatique » reprend celui du bac 1×1, sinon le plus ancien modèle.</p>
+        {% for key, label in usages.items() %}
+        <label class="lb-def">
+          <span>{{ label }}</span>
+          <select data-lb-default="{{ key }}">
+            <option value="">Automatique</option>
+            {% for m in models %}<option value="{{ m.id }}" {{ 'selected' if defaults.get(key) == m.id }}>{{ m.name }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endfor %}
+        <span class="lb-hint" data-lb-def-status></span>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script type="application/json" data-lb-data>
+{
+  "models": {{ models | tojson }},
+  "sample": {{ sample | tojson }},
+  "createUrl": {{ url_for('labels.create_model') | tojson }},
+  "defaultsUrl": {{ url_for('labels.save_defaults') | tojson }}
+}
+</script>
+{% endblock %}

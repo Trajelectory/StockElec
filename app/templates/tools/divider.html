@@ -1,0 +1,40 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    {{ modes([('find', 'Trouver R1 et R2'), ('calc', 'Calculer Vout')]) }}
+    <div class="tl-fields tl-fields--2" data-when="find">
+      {{ field('vin', "Tension d'entrée", '5', 'V') }}
+      {{ field('vout', 'Tension de sortie voulue', '3,3', 'V') }}
+    </div>
+    <div class="tl-fields tl-fields--3" data-when="calc" hidden>
+      {{ field('cvin', "Tension d'entrée", '5', 'V') }}
+      {{ field('r1', 'R1 (en haut)', '10k', 'Ω') }}
+      {{ field('r2', 'R2 (en bas)', '20k', 'Ω') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Meilleur couple E24') }}
+      {{ res('current', 'Courant dans le pont') }}
+      {{ res('ratio', 'Rapport R2 / (R1 + R2)') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <svg viewBox="0 0 220 180" class="tl-svg" aria-hidden="true">
+      <g class="tl-svg__wire"><path d="M40 20h80v18M120 74v34M120 144v16H40M40 20v52M40 108v52M120 91h70"/></g>
+      <g class="tl-svg__part"><rect x="110" y="38" width="20" height="36"/><rect x="110" y="108" width="20" height="36"/><circle cx="40" cy="90" r="16"/></g>
+      <circle cx="190" cy="91" r="3.5" class="tl-svg__node"/>
+      <text x="140" y="60">R1</text><text x="140" y="130">R2</text><text x="0" y="94">Vin</text><text x="158" y="83" class="tl-svg__accent">Vout</text>
+    </svg>
+    <span class="tl-formula">Vout = Vin × R2 / (R1 + R2)</span>
+    <span class="tl-muted">À vide : la charge branchée sur Vout se met en parallèle sur R2 et fait baisser la tension. Garde un courant de pont au moins 10 fois plus grand que celui de la charge.</span>
+  </div>
+</div>
+
+<div class="tl-card tl-card--flush" data-when="find">
+  <div class="tl-card__head"><b>Avec ce que tu as en stock</b><span class="tl-muted" data-stock-note>les 4 couples les plus proches</span>
+    <label class="tl-select">Boîtier <select data-pkg><option value="">Tous</option></select></label></div>
+  <div class="tl-row tl-row--pairs tl-row--head"><span>R1</span><span>R2</span><span>Vout obtenue</span><span>Écart</span></div>
+  <div data-pairs><p class="tl-empty">Chargement du stock…</p></div>
+</div>
+{% endblock %}

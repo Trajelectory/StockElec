@@ -1,0 +1,4 @@
+/* Utilitaires atomiques — dernière couche de la cascade. */
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.icon { width: 18px; height: 18px; flex: none; }
+.icon-lg { width: 28px; height: 28px; }

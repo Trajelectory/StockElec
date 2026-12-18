@@ -1,0 +1,348 @@
+{% extends 'base.html' %}
+{% block title %}{{ p['name'] }} · Projets · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendor/quill.snow.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendor/hljs-atom-one-dark.min.css') }}">
+{% endblock %}
+{% block content %}
+{% set money = '%.2f'|format(metrics.cost_per_board)|replace('.', ',') ~ ' €' %}
+{% macro file_foot(f, label) -%}
+  {%- set ext = '.' ~ f['filename'].rsplit('.', 1)[-1]|lower -%}
+  <div class="pjd-file__foot">
+    <a class="pjd-file__name" href="{{ url_for('projects.download_file', project_id=p['id'], file_id=f['id']) }}" title="Télécharger {{ f['filename'] }}">{{ f['filename'] }}</a>
+    <span class="pjd-file__meta">
+      <span>{{ label }} · {{ (f['size'] / 1024)|round|int }} Ko</span>
+      <span class="pjd-file__acts">
+        {% if f['kind'] == 'gerber' %}
+        <button type="button" class="pjd-file__btn" data-gerber-open="{{ url_for('projects.gerber_data', project_id=p['id'], file_id=f['id']) }}" data-gerber-name="{{ f['filename'] }}"
+          {% if cpl_file %}data-gerber-cpl="{{ url_for('projects.cpl_data', project_id=p['id'], file_id=cpl_file['id']) }}"
+          data-gerber-cpl-offset-url="{{ url_for('projects.cpl_offset', project_id=p['id'], file_id=cpl_file['id']) }}"
+          data-gerber-cpl-placed-url="{{ url_for('projects.cpl_placed', project_id=p['id'], file_id=cpl_file['id']) }}"{% endif %}>Aperçu</button>
+        {% elif f['id'] in code_langs %}
+        <button type="button" class="pjd-file__btn" data-gallery-item data-full="{{ url_for('projects.view_file', project_id=p['id'], file_id=f['id']) }}" data-kind="code" data-lang="{{ code_langs[f['id']] }}" data-name="{{ f['filename']|e }}">Lire</button>
+        {% elif f['id'] in csv_files %}
+        <button type="button" class="pjd-file__btn" data-gallery-item data-full="{{ url_for('projects.view_file', project_id=p['id'], file_id=f['id']) }}" data-kind="csv" data-name="{{ f['filename']|e }}">Aperçu</button>
+        {% elif f['id'] in sch_files %}
+        <button type="button" class="pjd-file__btn" data-gallery-item data-full="{{ url_for('projects.view_file', project_id=p['id'], file_id=f['id'], filename=f['filename']) }}" data-kind="kicad_sch" data-name="{{ f['filename']|e }}">Schéma</button>
+        {% elif f['id'] in docx_files %}
+        <button type="button" class="pjd-file__btn" data-gallery-item data-full="{{ url_for('projects.view_file', project_id=p['id'], file_id=f['id']) }}" data-kind="docx" data-name="{{ f['filename']|e }}">Lire</button>
+        {% endif %}
+        <form method="post" action="{{ url_for('projects.delete_file', project_id=p['id'], file_id=f['id']) }}" data-confirm="Supprimer {{ f['filename'] }} ?">
+          <button class="pjd-file__btn pjd-file__btn--danger" type="submit" aria-label="Supprimer {{ f['filename'] }}" title="Supprimer"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </form>
+      </span>
+    </span>
+  </div>
+{%- endmacro %}
+<div class="pjd" data-pjd data-pid="{{ p['id'] }}"
+     data-order-url="{{ url_for('projects.order', project_id=p['id']) }}"
+     data-reserve-url="{{ url_for('projects.reserve', project_id=p['id']) }}"
+     data-status-url="{{ url_for('projects.set_status', project_id=p['id']) }}"
+     data-reserved="{{ 1 if p['reserve'] else 0 }}" data-boards-planned="{{ p['boards_planned'] or 1 }}">
+
+  {# ───────── En-tête ───────── #}
+  <section class="pjd-hero">
+    <div class="pjd-cover">
+      {% if cover %}
+      <button type="button" class="pjd-cover__img" data-gallery-item data-full="{{ url_for('projects.view_file', project_id=p['id'], file_id=cover['id']) }}" data-kind="image" data-name="{{ cover['filename'] }}" aria-label="Agrandir la photo">
+        <img src="{{ url_for('projects.cover', project_id=p['id']) }}" alt="">
+      </button>
+      {% else %}
+      <span class="pjl-pcb" style="--h: {{ (p['id'] * 47) % 360 }}"><i></i><i></i><i></i><i></i></span>
+      {% endif %}
+      {% if gallery|length > 1 %}<button type="button" class="pjd-cover__more" data-tab-go="files">+{{ gallery|length - 1 }} photo{{ 's' if gallery|length > 2 }}</button>{% endif %}
+    </div>
+
+    <div class="pjd-hero__main">
+      <span class="pjd-crumbs"><a class="pjd-back" href="{{ url_for('projects.index') }}"><svg class="icon"><use href="#i-arrow-left"/></svg> Projets</a>
+      {% if system %}<span class="pjd-crumbs__sep">›</span><a class="pjd-back" href="{{ url_for('projects.detail', project_id=system['id']) }}">{{ system['name'] }}</a>
+        <span class="sys-role-pill">{{ role_names.get(p['board_role'], 'Carte') }}{% if (p['board_qty'] or 1) > 1 %} · ×{{ p['board_qty'] }} par système{% endif %}</span>{% endif %}</span>
+      <div class="pjd-title">
+        <h1>{{ p['name'] }}</h1>
+        {% if p['revision'] %}<span class="mono pjd-rev">rév. {{ p['revision'] }}</span>{% endif %}
+      </div>
+      {% if p['description'] %}<p class="pjd-desc">{{ p['description'] }}</p>{% endif %}
+      <div class="pjd-steps" role="group" aria-label="Statut du projet" data-pjd-steps>
+        {% set cur = pipeline.index(p['status']) if p['status'] in pipeline else -1 %}
+        {% for st in pipeline %}
+        <button type="button" class="pjd-step{{ ' is-cur' if loop.index0 == cur }}{{ ' is-done' if loop.index0 < cur }}" data-status="{{ st }}" style="--st: {{ colors[st] }}"><i></i>{{ status_names[st] }}</button>
+        {% if not loop.last %}<span class="pjd-step__sep" aria-hidden="true">›</span>{% endif %}
+        {% endfor %}
+        <span class="pjd-step__alt">
+          {% for st in ['failed', 'archived'] %}
+          <button type="button" class="pjd-step pjd-step--alt{{ ' is-cur' if p['status'] == st }}" data-status="{{ st }}" style="--st: {{ colors[st] }}"><i></i>{{ status_names[st] }}</button>
+          {% endfor %}
+        </span>
+      </div>
+    </div>
+
+    <div class="pjd-hero__acts">
+      <span class="pjd-hero__row">
+        <a class="btn btn--sm" href="{{ url_for('copilot.page', project_id=p['id']) }}" data-cp-open="{{ p['id'] }}"
+           title="{{ 'Suit ' ~ p['kicad_sch'].replace('\\', '/').split('/')[-1] ~ ' : ' if p['kicad_sch'] }}nomenclature, contrôles et export JLCPCB mis à jour à chaque Ctrl+S dans KiCad"><svg class="icon"><use href="#i-board"/></svg> Copilote KiCad</a>
+        <span class="pjd-hero__sep" aria-hidden="true"></span>
+        <a class="btn btn--ghost btn--sm" href="{{ url_for('projects.edit', project_id=p['id']) }}"><svg class="icon"><use href="#i-edit"/></svg> Modifier</a>
+        <form method="post" action="{{ url_for('projects.duplicate', project_id=p['id']) }}" data-confirm="Créer une copie de ce projet (BOM comprise) pour une nouvelle révision ?">
+          <button class="btn btn--ghost btn--sm" type="submit"><svg class="icon"><use href="#i-copy"/></svg> Nouvelle révision</button>
+        </form>
+        <form method="post" action="{{ url_for('projects.delete', project_id=p['id']) }}" data-confirm="Supprimer le projet « {{ p['name']|e }} » et ses fichiers ?">
+          <button class="iconbtn iconbtn--danger" type="submit" aria-label="Supprimer le projet" title="Supprimer le projet"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </form>
+      </span>
+      {% if p['repo_url'] or p['order_url'] %}
+      <span class="pjd-hero__row">
+        {% if p['repo_url'] %}<a class="btn btn--ghost btn--sm" href="{{ p['repo_url'] }}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-external"/></svg> Dépôt</a>{% endif %}
+        {% if p['order_url'] %}<a class="btn btn--ghost btn--sm" href="{{ p['order_url'] }}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-external"/></svg> Commande PCB</a>{% endif %}
+      </span>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ───────── Chiffres clés ───────── #}
+  <section class="pjd-kpis">
+    <div class="pjd-kpi"><span class="pjl-lbl">Réalisables maintenant</span>
+      <span class="pjd-kpi__v"><b class="mono {{ 'is-ok' if metrics.buildable else 'is-bad' }}" data-kpi-buildable>{{ metrics.buildable }}</b>
+        <span>{% if metrics.buildable %}carte{{ 's' if metrics.buildable > 1 }} avec le stock actuel{% elif metrics.lines %}il manque {{ metrics.missing|length }} référence{{ 's' if metrics.missing|length > 1 }}{% else %}importe une BOM{% endif %}</span></span></div>
+    <div class="pjd-kpi"><span class="pjl-lbl">Coût par carte</span>
+      <span class="pjd-kpi__v"><b class="mono">{{ money }}</b><span>composants, hors PCB</span></span></div>
+    <div class="pjd-kpi"><span class="pjl-lbl">Nomenclature</span>
+      <span class="pjd-kpi__v"><b class="mono">{{ metrics.lines }}</b><span>ligne{{ 's' if metrics.lines > 1 }} · {{ metrics.linked }} reliée{{ 's' if metrics.linked > 1 }} au stock</span></span></div>
+    <div class="pjd-kpi"><span class="pjl-lbl">Pièces réservées</span>
+      <span class="pjd-kpi__v"><b class="mono" data-kpi-reserved>{{ (p['boards_planned'] or 1) if p['reserve'] else 0 }}</b><span data-kpi-reserved-lbl>{{ 'carte(s) bloquée(s) dans le stock' if p['reserve'] else 'rien de bloqué' }}</span></span></div>
+    <div class="pjd-kpi"><span class="pjl-lbl">Dernière fabrication</span>
+      <span class="pjd-kpi__v">{% if last_build %}<b class="pjd-kpi__txt">{{ last_build['message'].split(' :')[0] }}</b><span>le {{ last_build['created_at'][8:10] }}/{{ last_build['created_at'][5:7] }}</span>{% else %}<b class="pjd-kpi__txt">Jamais</b><span>pas encore fabriqué</span>{% endif %}</span></div>
+  </section>
+
+  <div class="pjd-body">
+    {# ───────── Onglets ───────── #}
+    <section class="pjd-main">
+      <div class="pjd-tabs" role="tablist">
+        <button class="pjd-tab is-on" type="button" role="tab" data-tab="bom">Nomenclature <b>{{ metrics.lines }}</b></button>
+        <button class="pjd-tab" type="button" role="tab" data-tab="files">Fichiers <b>{{ files|length + gallery|length }}</b></button>
+        <button class="pjd-tab" type="button" role="tab" data-tab="journal">Journal</button>
+        <button class="pjd-tab" type="button" role="tab" data-tab="history">Historique <b>{{ events|length }}</b></button>
+      </div>
+
+      {# Nomenclature #}
+      <div class="pjd-pane" data-pane="bom">
+        <div class="pjd-bar">
+          <span class="pjl-seg" role="group" aria-label="Filtrer les lignes" data-bom-filter>
+            <button type="button" class="is-on" data-f="all">Tout <span class="mono">{{ metrics.lines }}</span></button>
+            <button type="button" data-f="todo">À traiter <span class="mono is-warn" data-count-todo></span></button>
+            <button type="button" data-f="ok">Prêtes <span class="mono" data-count-ok></span></button>
+          </span>
+          <span class="pjd-hint">Besoins calculés pour <b data-boards-lbl>1 carte</b></span>
+          <span class="pjd-bar__right">
+            <form method="post" action="{{ url_for('projects.import_bom', project_id=p['id']) }}" enctype="multipart/form-data" data-autosubmit>
+              <label class="btn btn--ghost btn--sm"><svg class="icon"><use href="#i-upload"/></svg> Importer une BOM
+                <input type="file" name="bom" accept=".csv,text/csv" hidden></label>
+            </form>
+            <button class="btn btn--ghost btn--sm" type="button" data-bom-add><svg class="icon"><use href="#i-plus"/></svg> Ajouter du stock</button>
+            {% if rows %}
+            <form method="post" action="{{ url_for('projects.clear_bom', project_id=p['id']) }}" data-confirm="Vider toute la BOM ?">
+              <button class="iconbtn iconbtn--danger" type="submit" aria-label="Vider la BOM" title="Vider la BOM"><svg class="icon"><use href="#i-trash"/></svg></button>
+            </form>
+            {% endif %}
+          </span>
+        </div>
+        <div data-bom-region data-fragment-url="{{ url_for('projects.bom_fragment', project_id=p['id']) }}">
+          {% include 'projects/_bom_table.html' %}
+        </div>
+        {% if rows %}
+        <div class="pjd-bomfoot">
+          <span class="pjd-hint">Les lignes importées sont reliées par réf. LCSC puis MPN ; pour les autres, des candidats sont proposés d'après la valeur et le boîtier.</span>
+          <span class="pjd-hint mono">Total pour <span data-boards-n>1</span> : <b data-cost-total>{{ money }}</b></span>
+        </div>
+        {% endif %}
+      </div>
+
+      {# Fichiers #}
+      <div class="pjd-pane" data-pane="files" hidden>
+        <form method="post" action="{{ url_for('projects.upload_file', project_id=p['id']) }}" enctype="multipart/form-data" class="pjd-drop" data-pj-drop>
+          <svg class="icon"><use href="#i-upload"/></svg>
+          <span>Glisse ici Gerber, placement, schéma KiCad, photos, PDF ou code — ou <label class="pjd-drop__link">parcours<input type="file" name="file" multiple hidden data-pj-fileinput></label></span>
+          <select name="kind" aria-label="Type de fichier">
+            <option value="auto">Type : automatique</option>
+            {% for val, lbl in file_kinds %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
+          </select>
+        </form>
+        {% if gallery or files %}
+        <div class="pjd-files">
+          {% for g in gallery %}{% set f = g.f %}
+          <div class="pjd-file">
+            <button type="button" class="pjd-file__thumb" data-gallery-item data-full="{{ url_for('projects.view_file', project_id=p['id'], file_id=f['id']) }}" data-kind="{{ g.type }}" data-name="{{ f['filename']|e }}" aria-label="Ouvrir {{ f['filename'] }}">
+              {% if g.type == 'image' %}<img src="{{ url_for('projects.view_file', project_id=p['id'], file_id=f['id']) }}" alt="" loading="lazy">
+              {% else %}<img src="{{ url_for('projects.thumb_file', project_id=p['id'], file_id=f['id']) }}" alt="" loading="lazy" onerror="this.remove()"><span class="pjd-file__glyph">PDF</span>{% endif %}
+            </button>
+            {{ file_foot(f, 'Photo' if g.type == 'image' else 'PDF') }}
+          </div>
+          {% endfor %}
+          {% for f in files %}
+          {% set ext = f['filename'].rsplit('.', 1)[-1]|lower %}
+          <div class="pjd-file">
+            <span class="pjd-file__thumb pjd-file__thumb--{{ f['kind'] }}">
+              <span class="pjd-file__glyph">{{ {'gerber': '◫', 'cpl': '⌖', 'bom': '≣', 'schematic': '⌁'}.get(f['kind'], ext[:4]|upper) }}</span>
+            </span>
+            {% set label = dict(file_kinds).get(f['kind'], 'Fichier') %}
+            {{ file_foot(f, label) }}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="pjd-hint pjd-pad">Aucun fichier pour l'instant.</p>
+        {% endif %}
+      </div>
+
+      {# Journal #}
+      <div class="pjd-pane" data-pane="journal" hidden>
+        <div class="pjd-journal">
+          <div class="pjd-journal__bar"><span class="pjd-hint">Cahier des charges, avancement, problèmes, mesures… Enregistré automatiquement.</span><span class="nb-status" data-nb-status></span></div>
+          <div class="nb-editor" data-notebook data-save-url="{{ url_for('projects.notebook_save', project_id=p['id']) }}">{{ notebook_html|safe }}</div>
+        </div>
+      </div>
+
+      {# Historique #}
+      <div class="pjd-pane" data-pane="history" hidden>
+        {% if events %}
+        <ol class="pjd-history">
+          {% for e in events %}
+          <li class="pjd-ev pjd-ev--{{ e['kind'] }}">
+            <span class="pjd-ev__ic">{{ {'create': '＋', 'status': '●', 'bom': '≣', 'build': '✓', 'file': '◫', 'reserve': '⚿'}.get(e['kind'], '·') }}</span>
+            <span><span class="pjd-ev__msg">{{ e['message'] }}</span><span class="pjd-hint">{{ e['created_at'][8:10] }}/{{ e['created_at'][5:7] }}/{{ e['created_at'][0:4] }} à {{ e['created_at'][11:16] }}</span></span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="pjd-hint pjd-pad">L'historique se remplit au fil du projet : imports de BOM, fichiers, fabrications, changements de statut, réservations.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {# ───────── Fabriquer ───────── #}
+    <aside class="pjd-side">
+      <div class="pjd-panel">
+        <div class="pjd-panel__head"><b>Fabriquer</b>{% if p['revision'] %}<span class="pjd-hint">rév. {{ p['revision'] }}</span>{% endif %}</div>
+        <div class="pjd-build">
+          <span class="pjd-stepper">
+            <button type="button" data-boards-step="-1" aria-label="Une carte de moins">−</button>
+            <input type="number" min="1" max="999" value="1" class="mono" data-boards aria-label="Nombre de cartes">
+            <button type="button" data-boards-step="1" aria-label="Une carte de plus">+</button>
+          </span>
+          <span class="pjd-hint">carte(s) à fabriquer<br>coût <b class="mono" data-cost-total>{{ money }}</b></span>
+        </div>
+        {% if rows %}
+        <span class="pjl-meter pjl-meter--lg" data-build-meter><i class="is-ok"></i><i class="is-low"></i><i class="is-bad"></i></span>
+        <ul class="pjd-legend">
+          <li><i class="is-ok"></i><span data-n-ok></span> ligne(s) prête(s)</li>
+          <li><i class="is-low"></i><span data-n-low></span> en quantité insuffisante</li>
+          <li><i class="is-bad"></i><span data-n-bad></span> absente(s) ou non reliée(s)</li>
+        </ul>
+        <form method="post" action="{{ url_for('projects.build', project_id=p['id']) }}" data-build-form>
+          <input type="hidden" name="boards" value="1" data-boards-hidden>
+          <button class="btn btn--block" type="submit" data-build-btn><svg class="icon"><use href="#i-check"/></svg> <span data-build-lbl>Fabriquer 1 carte</span></button>
+        </form>
+        <a class="btn btn--block" href="{{ url_for('assembly.page', project_id=p['id']) }}" data-assembly-btn
+           title="Sortir les pièces tiroir par tiroir, souder avec la carte sous les yeux, puis décompter le stock">
+          <svg class="icon"><use href="#i-board"/></svg> <span data-assembly-lbl>Assemblage guidé</span></a>
+        <p class="pjd-hint" data-build-hint></p>
+        <a class="btn btn--ghost btn--block" href="{{ url_for('projects.order', project_id=p['id']) }}" data-order-btn><svg class="icon"><use href="#i-download"/></svg> <span data-order-lbl>Liste de commande</span></a>
+        <button class="btn btn--ghost btn--block" type="button" data-reserve-btn></button>
+        <a class="pjd-link" href="{{ url_for('projects.reservations') }}">Toutes les réservations →</a>
+        {% else %}
+        <p class="pjd-hint">Importe une BOM pour savoir combien de cartes tu peux fabriquer.</p>
+        {% endif %}
+      </div>
+      <div class="pjd-panel pjd-pcb">
+        <div class="pjd-panel__head"><b>PCB nus</b>{% if pcb %}<a class="pjd-hint" href="{{ url_for('stock.detail', component_id=pcb['id']) }}">fiche du stock →</a>{% endif %}</div>
+        {% if pcb %}
+        <p class="pjd-pcb__n"><b class="mono {{ 'is-ok' if pcb['quantity'] else '' }}">{{ pcb['quantity'] }}</b> en stock{% if pcb_loc %} · <span class="mono">{{ pcb_loc }}</span>{% else %} · <a href="{{ url_for('stock.detail', component_id=pcb['id']) }}">pas encore rangés</a>{% endif %}</p>
+        {% else %}
+        <p class="pjd-hint">Les PCB reçus vont au stock comme un composant : tu peux leur donner une case. Une carte fabriquée en retire un.</p>
+        {% endif %}
+        <form class="pjd-pcb__form" method="post" action="{{ url_for('projects.pcb_receive', project_id=p['id']) }}">
+          <input class="pjd-pcb__qty" type="number" name="qty" min="1" value="5" aria-label="Nombre de PCB">
+          <button class="btn btn--ghost btn--sm" type="submit">{{ 'Ajouter des PCB reçus' if pcb else 'PCB reçus' }}</button>
+        </form>
+      </div>
+
+      {% if kit %}
+      <div class="pjd-panel" data-kit>
+        <div class="pjd-panel__head"><b>Préparer le kit</b><span class="pjd-hint mono" data-kit-count></span></div>
+        <p class="pjd-hint">Les pièces à sortir, triées par plateau puis par case. Coche au fur et à mesure.</p>
+        {% for group, items in kit|groupby('group') %}
+        <div class="pjd-kit__group">
+          <span class="pjl-lbl">Plateau {{ group }}{% if items[0].tray_name %} — {{ items[0].tray_name }}{% endif %}</span>
+          {% for k in items %}
+          <label class="pjd-kit__item"><input type="checkbox" data-kit-item="{{ k.loc }}"><span class="mono pjd-kit__loc">{{ k.loc }}</span><span class="pjd-kit__name">{{ k.name }}</span><span class="mono pjd-kit__qty" data-kit-qty="{{ k.qty }}" data-kit-have="{{ k.have }}">×{{ k.qty }}</span></label>
+          {% endfor %}
+        </div>
+        {% endfor %}
+        <a class="btn btn--ghost btn--sm" href="{{ url_for('rangement.index', storage=kit[0].storage, tray=kit[0].tray, hl=kit|selectattr('storage', 'equalto', kit[0].storage)|map(attribute='cell')|join(',')) }}"><svg class="icon"><use href="#i-grid"/></svg> Allumer les cases dans le rangement</a>
+      </div>
+      {% endif %}
+
+      <div class="pjd-panel">
+        <div class="pjd-panel__head"><b>Infos</b></div>
+        <dl class="pjd-meta">
+          {% if p['order_number'] %}<dt>N° de commande</dt><dd class="mono">{{ p['order_number'] }}</dd>{% endif %}
+          {% if p['tracking_number'] %}<dt>Suivi</dt><dd class="mono"><a href="https://t.17track.net/en#nums={{ p['tracking_number']|urlencode }}" target="_blank" rel="noopener">{{ p['tracking_number'] }}</a></dd>{% endif %}
+          <dt>Créé le</dt><dd>{{ p['created_at'][8:10] }}/{{ p['created_at'][5:7] }}/{{ p['created_at'][0:4] }}</dd>
+          <dt>Modifié le</dt><dd>{{ p['updated_at'][8:10] }}/{{ p['updated_at'][5:7] }}/{{ p['updated_at'][0:4] }}</dd>
+        </dl>
+        {% if p['notes'] %}<p class="pjd-notes">{{ p['notes'] }}</p>{% endif %}
+      </div>
+    </aside>
+  </div>
+</div>
+
+{# Sélecteur de composant (relier / ajouter) #}
+<div class="pk-modal" data-pk-modal hidden>
+  <div class="pk-dialog">
+    <div class="pk-bar">
+      <strong data-pk-title>Choisir un composant</strong>
+      <button class="iconbtn" type="button" data-pk-close aria-label="Fermer"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="pk-search">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="text" data-pk-input placeholder="Rechercher dans ton stock (réf, description…)" autocomplete="off">
+    </div>
+    <div class="pk-add-row" data-pk-addrow hidden>
+      <label>Quantité / carte <input type="number" class="pj-qty mono" value="1" min="1" data-pk-qty></label>
+    </div>
+    <div class="pk-results" data-pk-results><p class="pk-hint">Tape au moins 2 caractères pour chercher.</p></div>
+  </div>
+</div>
+
+{# Visualiseur Gerber #}
+<div class="gv-modal" data-gerber-viewer hidden>
+  <div class="gv-dialog">
+    <div class="gv-bar"><strong data-gv-title>Aperçu Gerber</strong>
+      <button class="iconbtn" type="button" data-gv-close aria-label="Fermer">✕</button></div>
+    <div class="gv-body"><div class="gv-canvas" data-gv-canvas></div><div class="gv-panel" data-gv-layers></div></div>
+  </div>
+</div>
+{# Visionneuse (photos, PDF, code, CSV, schéma, Word) #}
+<div class="lb-modal" data-lightbox hidden>
+  <div class="lb-bar">
+    <strong data-lb-name></strong>
+    <div class="lb-bar__act">
+      <a class="iconbtn" data-lb-download download><svg class="icon"><use href="#i-download"/></svg></a>
+      <button class="iconbtn" type="button" data-lb-close aria-label="Fermer"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <button class="lb-nav lb-nav--prev" type="button" data-lb-prev aria-label="Précédent">‹</button>
+  <div class="lb-stage" data-lb-stage></div>
+  <button class="lb-nav lb-nav--next" type="button" data-lb-next aria-label="Suivant">›</button>
+</div>
+{% endblock %}
+
+
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendor/quill.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vendor/gerber-lib.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vendor/highlight.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vendor/kicanvas.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vendor/mammoth.browser.min.js') }}"></script>
+{% endblock %}

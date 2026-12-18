@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>{{ w.title }} · widget OBS</title>
+  <link rel="stylesheet" href="{{ static_v('css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ static_v('css/stream.css') }}">
+</head>
+<body class="sw-body">
+  {# Fond transparent : seul le cadre apparaît dans OBS. Rien n'est affiché tant qu'il n'y a rien à montrer. #}
+  <div class="sw sw--{{ name }}" data-sw="{{ name }}" data-url="{{ data_url }}" data-refresh="{{ w.refresh }}"
+       {% if name == 'copilote' %}data-copilot-url="{{ copilot_url }}" data-boards="{{ boards }}"{% endif %}
+       {{ 'data-demo' if demo }} hidden></div>
+  <script type="module" src="{{ static_v('js/stream.js') }}"></script>
+</body>
+</html>

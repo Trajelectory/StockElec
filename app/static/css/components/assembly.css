@@ -1,0 +1,341 @@
+/* Assemblage guidé (asm-) : Kit · Souder · Contrôler · Clore. */
+
+.asm { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 1680px; margin: 0 auto; padding: var(--sp-2) 0 var(--sp-6); font-size: 15px; }
+.asm:fullscreen { max-width: none; padding: 16px 20px; background: var(--bg); overflow: auto; }
+
+/* ───────── Petits éléments ───────── */
+.asm-muted { color: var(--text-3); font-size: 13px; line-height: 1.5; }
+.asm-lbl { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--text-3); }
+.asm-lbl--accent { color: var(--accent); }
+.asm-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+.asm-link:hover { text-decoration: underline; }
+.asm-ok { color: var(--ok); }
+.asm-warn { color: var(--warn); font-size: 13px; }
+.asm-warn-txt { color: var(--warn); }
+.asm-error { margin: 0; color: var(--danger); font-size: 13.5px; }
+.asm-empty { margin: 0; padding: 14px 20px; color: var(--text-3); border-top: 1px solid var(--border); font-size: 13.5px; }
+.asm .ta-r { text-align: right; justify-self: end; }
+.asm kbd { display: inline-flex; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border-2); font: 600 11px var(--mono); color: var(--text-2); background: var(--surface-2); }
+.asm-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.asm-pill--ok { background: var(--ok-soft); color: var(--ok); }
+.asm-pill--warn { background: var(--warn-soft); color: var(--warn); }
+.asm-pill--bad { background: var(--danger-soft); color: var(--danger); }
+.asm-pill--off { background: var(--surface-3); color: var(--text-2); }
+.asm-loc { display: inline-flex; padding: 2px 8px; border-radius: 6px; font: 600 12.5px var(--mono); background: rgba(99, 102, 241, .14); color: #a5a9f7; white-space: nowrap; }
+.asm-tag { padding: 1px 6px; border-radius: 5px; font-size: 11px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
+.asm-tag--warn { background: var(--warn-soft); color: var(--warn); }
+.asm-x { width: 22px; height: 22px; flex: none; border: 0; border-radius: 6px; background: none; color: var(--text-3); font-size: 16px; cursor: pointer; }
+.asm-x:hover { background: var(--surface-3); color: var(--text); }
+.asm-bar { position: relative; display: flex; width: 100%; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.asm-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+.asm-bar s { display: block; height: 100%; width: 0; background: var(--warn); }
+.asm-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.asm-seg button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.asm-seg button:hover { color: var(--text); }
+.asm-seg button.is-on { background: var(--surface-3); color: var(--text); }
+.asm-seg--sm button { min-height: 26px; padding: 0 9px; font-size: 12.5px; }
+.asm-seg button.is-done { color: var(--ok); }
+.asm-chipbtn { min-height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--border); background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.asm-chipbtn.is-on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); color: var(--text); }
+
+/* ───────── En-tête ───────── */
+.asm-head { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+.asm-head__id { display: flex; flex-direction: column; gap: 4px; }
+.asm-back { font-size: 13.5px; color: var(--text-3); }
+.asm-back:hover { color: var(--text); }
+.asm-head__title { display: flex; align-items: center; gap: 14px; }
+.asm-head__title h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
+.asm-boards { display: inline-flex; align-items: center; gap: 6px; padding: 3px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--text-2); }
+.asm-boards button { width: 30px; height: 30px; border: 0; border-radius: 7px; background: none; color: var(--text-2); font-size: 18px; cursor: pointer; }
+.asm-boards button:hover { background: var(--surface-3); color: var(--text); }
+.asm-boards b { min-width: 22px; text-align: center; color: var(--text); font-size: 16px; }
+.asm-boards span { padding-right: 4px; }
+.asm-steps { display: flex; align-items: center; gap: 4px; }
+.asm-steps button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 0; border-radius: 99px; background: none; color: var(--text-3); font: inherit; font-size: 14px; cursor: pointer; }
+.asm-steps button:hover { color: var(--text); background: var(--surface); }
+.asm-steps i { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 700; font-size: 13px; border: 1.5px solid var(--border-2); }
+.asm-steps button.is-on { color: var(--text); font-weight: 600; }
+.asm-steps button.is-on i { border: 2px solid var(--accent); color: var(--accent); }
+.asm-steps button.is-done i { background: var(--accent); border-color: var(--accent); color: #06201d; }
+.asm-head__right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.asm-progress { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 240px; font-size: 13.5px; }
+.asm-progress .asm-bar { width: 240px; }
+.asm-timer { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); white-space: nowrap; }
+.asm-timer > i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.asm-timer.is-paused > i { background: var(--warn); }
+.asm-timer b { font-size: 15px; }
+.asm-timer button { width: 28px; height: 26px; border: 0; border-radius: 7px; background: var(--surface-3); color: var(--text-2); font-size: 11px; cursor: pointer; }
+.asm-save { color: var(--danger); font-size: 13px; font-weight: 600; }
+[data-bench].is-on { border-color: var(--accent); color: var(--accent); }
+
+/* ───────── Cartes, mises en page ───────── */
+.asm-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); min-width: 0; }
+.asm-card--flush { padding: 0; gap: 0; overflow: hidden; }
+.asm-card--accent { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.asm-card--warn { border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
+.asm-card--warn > b { color: var(--warn); }
+.asm-card--warn .btn { align-self: flex-start; }
+.asm-card__head { display: flex; align-items: baseline; gap: 12px; padding: 14px 20px; }
+.asm-card__head b { font-size: 16px; }
+.asm-card__tools { margin-left: auto; display: flex; gap: 6px; }
+.asm-card__line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.asm-layout { display: grid; gap: var(--sp-4); align-items: start; }
+.asm-layout--side { grid-template-columns: minmax(0, 1fr) 400px; }
+.asm-side { position: sticky; top: calc(var(--nav-h) + 12px); display: flex; flex-direction: column; gap: var(--sp-4); }
+.asm:fullscreen .asm-side { top: 0; }
+.asm-big { min-height: 54px; font-size: 16px; border-radius: 12px; }
+.asm-f { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--text-3); }
+.asm-f textarea, .asm-dialog textarea { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-2); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; resize: vertical; outline: 0; }
+.asm-f textarea:focus, .asm-dialog textarea:focus { border-color: var(--accent); }
+.asm-abandon { text-align: center; }
+.asm-abandon .asm-link { color: var(--text-3); }
+
+/* ───────── 1 · Kit ───────── */
+.asm-group { display: flex; align-items: baseline; gap: 10px; padding: 9px 20px; background: var(--bg); border-top: 1px solid var(--border); }
+.asm-group > :last-child { margin-left: auto; }
+.asm-row { display: grid; grid-template-columns: 26px 76px minmax(0, 1.4fr) minmax(0, .7fr) 100px 150px; gap: 12px; align-items: center; width: 100%;
+  padding: 11px 20px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.asm-row:hover { background: var(--surface-2); }
+.asm-row.is-done { opacity: .5; }
+.asm-row.is-done .asm-row__name b { text-decoration: line-through; }
+.asm-box { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--border-2); display: flex; align-items: center; justify-content: center; color: #06201d; font-weight: 700; font-size: 13px; }
+.asm-row.is-done .asm-box { background: var(--accent); border-color: var(--accent); }
+.asm-row__name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.asm-row__name > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asm-row__name b { font-size: 15px; font-weight: 600; }
+.asm-row__name .mono { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asm-row__qty { text-align: right; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.asm-row__qty b { font-size: 18px; color: var(--text); }
+.asm-margin { margin-left: 3px; font: 600 12px var(--mono); color: var(--warn); }
+.asm-row__state { text-align: right; }
+.asm-next { display: flex; align-items: baseline; gap: 10px; }
+.asm-next b { font-size: 30px; }
+.asm-big-ok { color: var(--ok); font-size: 17px; }
+.asm-grid { display: grid; grid-template-columns: repeat(var(--cols, 10), minmax(0, 1fr)); grid-auto-rows: 26px; gap: 4px; }
+.asm-cell { display: flex; align-items: center; justify-content: center; border-radius: 5px; border: 1px dashed var(--border); font: 600 10px var(--mono); color: var(--text-3); min-width: 0; }
+.asm-cell.is-used { border: 0; background: var(--surface-3); opacity: .6; }
+.asm-cell.is-todo { border: 0; background: var(--accent); color: #06201d; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); animation: asm-pulse 1.6s ease-in-out infinite; }
+.asm-cell.is-taken { border: 0; background: color-mix(in srgb, var(--accent) 30%, var(--surface-3)); color: var(--text-2); }
+@keyframes asm-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 10%, transparent); } }
+
+/* ───────── 2 · Souder ───────── */
+.asm-solder { display: grid; grid-template-columns: 320px minmax(0, 1fr) 320px; gap: var(--sp-4); align-items: start; }
+.asm-order, .asm-solder__side { position: sticky; top: calc(var(--nav-h) + 12px); max-height: calc(100vh - var(--nav-h) - 24px); }
+.asm:fullscreen .asm-order, .asm:fullscreen .asm-solder__side { top: 0; max-height: calc(100vh - 110px); }
+.asm-order__list { overflow-y: auto; }
+.asm-solder__side { display: flex; flex-direction: column; gap: var(--sp-4); overflow-y: auto; }
+.asm-stage { display: flex; justify-content: space-between; padding: 8px 16px; background: var(--bg); border-top: 1px solid var(--border); }
+.asm-stage--small .asm-lbl { color: var(--ok); }
+.asm-stage--polar .asm-lbl { color: var(--warn); }
+.asm-stage--ic .asm-lbl { color: var(--accent); }
+.asm-srow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 8px 16px; border: 0; border-top: 1px solid var(--border);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.asm-srow:hover { background: var(--surface-2); }
+.asm-srow.is-on { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+.asm-srow.is-done { opacity: .5; }
+.asm-srow.is-done .asm-srow__name > span:first-child { text-decoration: line-through; }
+.asm-srow.is-miss .asm-srow__name > span:first-child { color: var(--warn); }
+.asm-srow__tick { font: 600 12px var(--mono); color: var(--text-3); text-align: center; }
+.asm-srow.is-on .asm-srow__tick { color: var(--accent); font-size: 14px; }
+.asm-srow.is-done .asm-srow__tick { color: var(--ok); font-size: 14px; }
+.asm-srow__name { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 14px; }
+.asm-srow__name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asm-srow__name .mono { font-size: 11.5px; color: var(--text-3); }
+.asm-srow__tags { display: flex; align-items: center; gap: 4px; }
+.asm-dots { display: inline-flex; gap: 3px; margin-left: 2px; }
+.asm-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); }
+.asm-dots i.h { background: color-mix(in srgb, var(--accent) 45%, var(--surface-3)); }
+.asm-dots i.y { background: var(--accent); }
+.asm-dots i.m { background: var(--warn); }
+
+/* La colonne centrale tient dans l'écran : la carte prend la place que laisse la pièce en cours */
+.asm-center { position: sticky; top: calc(var(--nav-h) + 12px); display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0;
+  height: calc(100vh - var(--nav-h) - 24px); min-height: 560px; }
+.asm:fullscreen .asm-center { top: 0; height: calc(100vh - 32px); }
+.asm-board-card { position: relative; flex: 1; min-height: 0; }
+.asm-board__bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.asm-board__src { margin-left: auto; font-size: 12.5px; }
+.asm-simple { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--warn-soft); font-size: 13px; color: var(--text-2); }
+.asm-simple .icon { flex: none; margin-top: 2px; color: var(--warn); }
+.asm-board { flex: 1; min-height: 240px; background: #0a0c0f; display: flex; align-items: center; justify-content: center; }
+.asm-board__empty { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; text-align: center; padding: 20px; }
+.asm-tip { position: absolute; z-index: 3; padding: 5px 10px; border-radius: 8px; background: var(--surface-3); border: 1px solid var(--border-2); font-size: 13px; pointer-events: none; white-space: nowrap; }
+.asm-tip .mono { color: var(--accent); }
+.asm-loupe { position: absolute; z-index: 2; right: 14px; bottom: 14px; width: min(320px, 34%); aspect-ratio: 1.3; border-radius: 12px; border: 2px solid var(--accent);
+  background: #0a0c0f; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); pointer-events: none; }
+.asm-loupe svg { width: 100%; height: 100%; display: block; }
+.asm-loupe__cap { position: absolute; top: 7px; left: 10px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.asm-loupe__foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 10px; background: rgba(10, 12, 15, .82); font-size: 12px; color: var(--text-2); }
+.asm-pin1 { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff5d8f; vertical-align: -1px; }
+
+
+/* Carte. La loupe reprend la scène avec <use> : ses styles visent .asm-scene (pas .asm-svg) pour s'appliquer aux deux. */
+.asm-svg { width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+.asm-svg:active { cursor: grabbing; }
+.asm-scene .edge path { fill: none; stroke: #d8c79a; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.asm-scene .tracks path { fill: none; stroke-linecap: round; }
+.asm-scene .tracks--F path { stroke: #3b6b4a; opacity: .55; }
+.asm-scene .tracks--B path { stroke: #3b5a7a; opacity: .18; }
+.asm-scene.is-bottom .tracks--F path { opacity: .15; }
+.asm-scene.is-bottom .tracks--B path { stroke: #3b6b8a; opacity: .55; }
+.asm-scene .vias circle { fill: #6b5a33; opacity: .5; }
+.asm-scene .fp__box { fill: none; stroke: #4a5568; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .6; }
+.asm-scene .pad { fill: #9a8152; }
+.asm-scene .drill { fill: #0a0c0f; }
+.asm-scene .fps--B { opacity: .25; }
+.asm-scene.is-bottom .fps--B { opacity: 1; }
+.asm-scene.is-bottom .fps--F { opacity: .25; }
+.asm-scene .fp.is-orphan .pad { fill: #6e6a5e; }
+.asm-scene .fp.is-left .fp__box { fill: rgba(240, 185, 85, .12); stroke: #f0b955; stroke-width: 1.4; opacity: 1; }
+.asm-scene .fp.is-left .pad { fill: #f0b955; }
+.asm-scene .fp.is-missing .fp__box { stroke: var(--warn); stroke-dasharray: 3 2; opacity: 1; }
+.asm-scene .fp.is-done .pad, .asm-scene .fp.is-done-ref .pad { fill: #4f7a62; }
+.asm-scene .fp.is-done .fp__box { stroke: #3d6a52; }
+.asm-scene .fp.is-done-ref .fp__box { fill: rgba(70, 192, 138, .18); stroke: var(--ok); stroke-width: 1.6; opacity: 1; }
+.asm-scene .fp.is-current .fp__box { fill: rgba(43, 182, 168, .16); stroke: #6ff0e2; stroke-width: 1.6; opacity: 1; }
+.asm-scene .fp.is-current .pad { fill: #4fbfb2; }
+.asm-scene .fp.is-now .fp__box { fill: rgba(43, 182, 168, .32); stroke: #6ff0e2; stroke-width: 2.4; opacity: 1; animation: asm-glow 1.2s ease-in-out infinite; }
+.asm-scene .fp.is-now .pad { fill: #6ff0e2; }
+.asm-scene .fp.is-now, .asm-scene .fp.is-current, .asm-scene .fp.is-done-ref { opacity: 1; }
+.asm-scene .fps--B:has(.is-now, .is-current), .asm-scene.is-bottom .fps--F:has(.is-now, .is-current) { opacity: 1; }
+.asm-scene .pin1 { fill: #ff5d8f; stroke: #0a0c0f; stroke-width: .06; }
+.asm-svg .label { fill: #6ff0e2; font-family: var(--mono); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #0a0c0f; stroke-width: .25; }
+.asm-svg .label--done { fill: var(--ok); }
+.asm-svg .label--now { fill: #fff; }
+@keyframes asm-glow { 50% { fill: rgba(43, 182, 168, .1); } }
+
+/* Pièce en cours */
+.asm-current { gap: 12px; padding: 16px 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface) 60%); }
+.asm-current__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.asm-current__name { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 3px; }
+.asm-current__name b { font-size: 26px; line-height: 1.15; }
+.asm-current__name .mono { font-size: 15px; }
+.asm-current__where { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.asm-current__where .asm-loc { font-size: 15px; }
+.asm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.asm-chip { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--accent); font: 600 15px var(--mono); cursor: pointer; }
+.asm-chip:hover { border-color: var(--accent); }
+.asm-chip.is-done { border-color: transparent; background: var(--ok-soft); color: var(--ok); text-decoration: line-through; }
+.asm-chip.is-now { border-color: var(--accent); background: var(--accent); color: #062723; }
+.asm-chips .asm-seg { margin-left: auto; }
+.asm-current__info { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.asm-info { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); font: inherit; font-size: 13px; text-align: left; line-height: 1.45; }
+.asm-info b { color: var(--text); }
+button.asm-info { cursor: pointer; }
+button.asm-info:hover { border-color: var(--border-2); }
+.asm-info--empty { border-style: dashed; color: var(--text-3); }
+.asm-info--warn { border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.asm-info__ico { font-size: 16px; line-height: 1.2; }
+.asm-info--warn .asm-info__ico { color: var(--warn); }
+.asm-current__notes { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 10px; background: var(--warn-soft); font-size: 13px; color: var(--text-2); }
+.asm-current__notes b { color: var(--warn); }
+.asm-acts { display: grid; grid-template-columns: 2.2fr 1fr 1fr 1fr; gap: 8px; }
+.asm-act { min-height: 54px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); font: 700 14px var(--font);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+.asm-act:hover { border-color: var(--text-3); }
+.asm-act kbd { font-size: 10px; padding: 0 5px; }
+.asm-act.is-on { border-color: var(--warn); color: var(--warn); }
+.asm-act--go { background: var(--cta); border-color: var(--cta); color: #fff; font-size: 18px; }
+.asm-act--go:hover { background: var(--cta-2); border-color: var(--cta-2); }
+.asm-act--go kbd { color: #fff; background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .3); }
+
+/* Colonne de droite */
+.asm-brow { display: grid; grid-template-columns: 62px 1fr 40px; gap: 10px; align-items: center; padding: 3px 4px; border: 0; border-radius: 7px; background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.asm-brow:hover { background: var(--surface-2); }
+.asm-brow.is-on { color: var(--accent); }
+.asm-note { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-2); }
+.asm-note b { color: var(--text); }
+.asm-note--old { padding: 8px 10px; border-radius: 9px; background: var(--surface-2); }
+.asm-nextrow { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.asm-nextrow:first-of-type { border-top: 0; }
+.asm-nextrow > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.asm-keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 0; font-size: 12.5px; color: var(--text-2); align-items: center; }
+.asm-keys dt { white-space: nowrap; }
+.asm-keys dd { margin: 0; }
+
+/* Mode établi : la carte et la pièce en cours, en très gros */
+.asm--bench .asm-solder { grid-template-columns: minmax(0, 1fr); }
+.asm--bench .asm-order, .asm--bench .asm-solder__side { display: none; }
+.asm--bench .asm-loupe { width: min(460px, 45%); }
+.asm--bench .asm-current__name b { font-size: 44px; }
+.asm--bench .asm-current__name .mono, .asm--bench .asm-current__where .asm-loc { font-size: 22px; }
+.asm--bench .asm-chip { padding: 8px 16px; font-size: 24px; }
+.asm--bench .asm-info { font-size: 16px; }
+.asm--bench .asm-act { min-height: 72px; font-size: 18px; }
+.asm--bench .asm-act--go { font-size: 26px; }
+
+/* ───────── 3 · Contrôler ───────── */
+.asm-check { gap: 16px; }
+.asm-check__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.asm-check__head b { font-size: 16px; }
+.asm-check section { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--border); }
+.asm-meas { display: grid; grid-template-columns: minmax(0, 1fr) 110px 90px 90px; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
+.asm-meas input { height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--bg); color: var(--text); font-size: 14px; outline: 0; }
+.asm-meas input:focus { border-color: var(--accent); }
+.asm-meas > :last-child { justify-self: end; }
+.asm-crow { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; font-size: 14px; cursor: pointer; }
+.asm-crow input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--ok); }
+.asm-csum { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.asm-csum__pb { padding-left: 8px; color: var(--danger); }
+
+/* ───────── 4 · Clore ───────── */
+.asm-tally { display: grid; grid-template-columns: minmax(0, 1.6fr) 80px 120px 150px; gap: 12px; align-items: center; padding: 10px 20px; border-top: 1px solid var(--border); font-size: 14px; }
+.asm-tally--head { padding: 9px 20px; background: var(--bg); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--text-3); }
+.asm-step { display: inline-flex; align-items: center; border: 1px solid var(--border-2); border-radius: 8px; overflow: hidden; }
+.asm-step button { width: 28px; height: 28px; border: 0; background: none; color: var(--text-2); font-size: 16px; cursor: pointer; }
+.asm-step button:hover { background: var(--surface-3); color: var(--text); }
+.asm-step b { min-width: 34px; text-align: center; }
+.asm-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.asm-kpis > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.asm-kpis b { font-size: 19px; }
+.asm-todo { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--text-2); }
+.asm-finish { display: flex; flex-direction: column; gap: 8px; }
+
+/* ───────── Fenêtres, message bref ───────── */
+.asm-dialog { width: min(460px, calc(100vw - 32px)); padding: 0; border-radius: 16px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); }
+.asm-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.asm-dialog form { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
+.asm-dialog__acts { display: flex; justify-content: flex-end; gap: 8px; }
+.asm-margins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.asm-margins label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.asm-margins input { width: 64px; height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--bg); color: var(--text); }
+.asm-toast { position: fixed; z-index: 60; left: 50%; top: calc(var(--nav-h) + 14px); transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--surface-3); border: 1px solid var(--border-2); font-size: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+
+/* ───────── Écrans plus petits ───────── */
+@media (max-width: 1400px) {
+  .asm-solder { grid-template-columns: 300px minmax(0, 1fr); }
+  .asm-solder__side { grid-column: 1 / -1; position: static; max-height: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .asm-layout--side, .asm-solder { grid-template-columns: minmax(0, 1fr); }
+  .asm-side, .asm-order { position: static; }
+  .asm-center { position: static; height: auto; min-height: 0; }
+  .asm-board { min-height: 50vh; }
+  .asm-order { max-height: 320px; }
+  .asm-solder .asm-center { order: -1; }
+  .asm-current__info { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .asm-row { grid-template-columns: 26px 64px minmax(0, 1fr) 70px; }
+  .asm-row > :nth-child(4), .asm-row__state { display: none; }
+  .asm-head__right { margin-left: 0; justify-content: flex-start; }
+  .asm-acts { grid-template-columns: 1fr 1fr; }
+  .asm-acts > :first-child { grid-column: 1 / -1; }
+  .asm-tally { grid-template-columns: minmax(0, 1fr) 110px; }
+  .asm-tally > :nth-child(2), .asm-tally > :nth-child(4) { display: none; }
+  .asm-meas { grid-template-columns: minmax(0, 1fr) 90px auto; }
+  .asm-meas > :nth-child(3) { display: none; }
+}
+
+/* ───────── Impression : la liste du kit seule ─────────
+   Limité aux pages qui ont une liste de kit : main.css est chargé partout, et un « body * » nu
+   masquait aussi l'impression des étiquettes (page blanche). */
+@media print {
+  body:has(.asm-kit) * { visibility: hidden; }
+  .asm-kit, .asm-kit * { visibility: visible; }
+  .asm-kit { position: absolute; inset: 0; border: 0; background: #fff; color: #000; }
+  .asm-kit .asm-card__tools { display: none; }
+  .asm-kit .asm-row { color: #000; opacity: 1; padding: 6px 0; break-inside: avoid; }
+  .asm-kit .asm-group { background: #eee; padding: 6px 0; }
+  .asm-kit .asm-loc, .asm-kit .asm-pill { background: none; color: #000; border: 1px solid #999; }
+}

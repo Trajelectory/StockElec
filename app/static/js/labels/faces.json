@@ -1,0 +1,101 @@
+{
+  "_doc": "Modèles intégrés « face avant de bac » : une étiquette collée sur la face avant, largeur = partie plate de la face (bac nU = n × 42 − 0,5 − 2 × 3,75, moins 1 mm de chaque côté). Hauteur 29 mm (ruban 29) ou 12 mm (bande fine). Face visible : ≈ 37 mm en 6U, ≈ 51 mm en 8U. Lu par templates.js et par label_model.py (modèle créé au premier usage, un par largeur).",
+  "face_1": {
+    "label": "Face avant · 1 case", "group": "face", "canvas": {"w": 32, "h": 29, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "f1_bar", "type": "rect", "name": "Bande catégorie", "x": 0, "y": 0, "w": 32, "h": 3, "bg": "category_color", "border_radius": 0},
+      {"id": "f1_nom", "type": "text", "name": "Description", "x": 1.5, "y": 4.2, "w": 29, "h": 14.6, "field": "description", "font_size": 4.2, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 3, "line_height": 1.08, "fit": true, "min_size": 2.4},
+      {"id": "f1_pkg", "type": "badge", "name": "Boîtier", "x": 1.5, "y": 19.6, "w": 13.5, "h": 4.4, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 2.1, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "f1_loc", "type": "badge", "name": "Emplacement", "x": 16.5, "y": 19.6, "w": 14, "h": 4.4, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 2.1, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "mono", "prefix": ""},
+      {"id": "f1_ref", "type": "text", "name": "Réf. LCSC", "x": 1.5, "y": 25, "w": 29, "h": 3, "field": "lcsc_part_number", "font_size": 2, "font_weight": "400", "color": "#555555", "align": "left", "font_family": "mono", "line_clamp": 1}
+    ]
+  },
+  "face_2": {
+    "label": "Face avant · 2 cases", "group": "face", "canvas": {"w": 74, "h": 29, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "f2_bar", "type": "rect", "name": "Barre catégorie", "x": 0, "y": 0, "w": 3, "h": 29, "bg": "category_color", "border_radius": 0},
+      {"id": "f2_nom", "type": "text", "name": "Description", "x": 5.5, "y": 2, "w": 49, "h": 13, "field": "description", "font_size": 5, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 2, "line_height": 1.08, "fit": true, "min_size": 2.8},
+      {"id": "f2_mpn", "type": "text", "name": "MPN", "x": 5.5, "y": 15.6, "w": 49, "h": 3.6, "field": "manufacture_part_number", "font_size": 2.4, "font_weight": "400", "color": "#444444", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "f2_pkg", "type": "badge", "name": "Boîtier", "x": 5.5, "y": 21, "w": 16, "h": 5, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 2.4, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "f2_loc", "type": "badge", "name": "Emplacement", "x": 23, "y": 21, "w": 17, "h": 5, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 2.4, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "mono", "prefix": ""},
+      {"id": "f2_qr", "type": "qr", "name": "QR fiche", "x": 57.5, "y": 2.5, "w": 14.5, "h": 14.5, "show_label": false, "bg": "#ffffff"},
+      {"id": "f2_ref", "type": "text", "name": "Réf. LCSC", "x": 55, "y": 18.5, "w": 19, "h": 3.2, "field": "lcsc_part_number", "font_size": 2.1, "font_weight": "400", "color": "#555555", "align": "center", "font_family": "mono", "line_clamp": 1}
+    ]
+  },
+  "face_3": {
+    "label": "Face avant · 3 cases", "group": "face", "canvas": {"w": 116, "h": 29, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "f3_bar", "type": "rect", "name": "Barre catégorie", "x": 0, "y": 0, "w": 3, "h": 29, "bg": "category_color", "border_radius": 0},
+      {"id": "f3_img", "type": "image", "name": "Photo", "x": 5.5, "y": 3, "w": 22, "h": 22, "fit": "contain", "bg": "#ffffff", "border": false, "border_radius": 1, "opacity": 1},
+      {"id": "f3_nom", "type": "text", "name": "Description", "x": 30, "y": 2, "w": 66, "h": 13, "field": "description", "font_size": 5.6, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 2, "line_height": 1.08, "fit": true, "min_size": 3},
+      {"id": "f3_mpn", "type": "text", "name": "Fabricant · MPN", "x": 30, "y": 15.6, "w": 66, "h": 3.6, "field": "manufacture_part_number", "font_size": 2.5, "font_weight": "400", "color": "#444444", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "f3_pkg", "type": "badge", "name": "Boîtier", "x": 30, "y": 21, "w": 18, "h": 5, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 2.5, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "f3_loc", "type": "badge", "name": "Emplacement", "x": 50, "y": 21, "w": 19, "h": 5, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 2.5, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "mono", "prefix": ""},
+      {"id": "f3_cat", "type": "text", "name": "Catégorie", "x": 71, "y": 21.6, "w": 25, "h": 3.6, "field": "category", "font_size": 2.1, "font_weight": "400", "color": "#666666", "align": "left", "line_clamp": 1},
+      {"id": "f3_qr", "type": "qr", "name": "QR fiche", "x": 98.5, "y": 2.5, "w": 15.5, "h": 15.5, "show_label": false, "bg": "#ffffff"},
+      {"id": "f3_ref", "type": "text", "name": "Réf. LCSC", "x": 96, "y": 19.5, "w": 20, "h": 3.2, "field": "lcsc_part_number", "font_size": 2.1, "font_weight": "400", "color": "#555555", "align": "center", "font_family": "mono", "line_clamp": 1}
+    ]
+  },
+  "face_4": {
+    "label": "Face avant · 4 cases", "group": "face", "canvas": {"w": 158, "h": 29, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "f4_bar", "type": "rect", "name": "Barre catégorie", "x": 0, "y": 0, "w": 3, "h": 29, "bg": "category_color", "border_radius": 0},
+      {"id": "f4_img", "type": "image", "name": "Photo", "x": 5.5, "y": 3, "w": 22, "h": 22, "fit": "contain", "bg": "#ffffff", "border": false, "border_radius": 1, "opacity": 1},
+      {"id": "f4_nom", "type": "text", "name": "Description", "x": 30, "y": 2, "w": 106, "h": 13, "field": "description", "font_size": 6.2, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 2, "line_height": 1.08, "fit": true, "min_size": 3},
+      {"id": "f4_mpn", "type": "text", "name": "MPN", "x": 30, "y": 15.6, "w": 60, "h": 3.6, "field": "manufacture_part_number", "font_size": 2.6, "font_weight": "400", "color": "#444444", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "f4_fab", "type": "text", "name": "Fabricant", "x": 92, "y": 15.6, "w": 44, "h": 3.6, "field": "manufacturer", "font_size": 2.4, "font_weight": "400", "color": "#666666", "align": "left", "line_clamp": 1},
+      {"id": "f4_pkg", "type": "badge", "name": "Boîtier", "x": 30, "y": 21, "w": 20, "h": 5, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 2.6, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "f4_loc", "type": "badge", "name": "Emplacement", "x": 52, "y": 21, "w": 20, "h": 5, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 2.6, "font_weight": "700", "border_radius": 0.8, "align": "center", "font_family": "mono", "prefix": ""},
+      {"id": "f4_cat", "type": "text", "name": "Catégorie", "x": 74, "y": 21.6, "w": 62, "h": 3.6, "field": "category", "font_size": 2.2, "font_weight": "400", "color": "#666666", "align": "left", "line_clamp": 1},
+      {"id": "f4_qr", "type": "qr", "name": "QR fiche", "x": 140.5, "y": 2.5, "w": 15.5, "h": 15.5, "show_label": false, "bg": "#ffffff"},
+      {"id": "f4_ref", "type": "text", "name": "Réf. LCSC", "x": 138, "y": 19.5, "w": 20, "h": 3.2, "field": "lcsc_part_number", "font_size": 2.1, "font_weight": "400", "color": "#555555", "align": "center", "font_family": "mono", "line_clamp": 1}
+    ]
+  },
+  "face_1_fine": {
+    "label": "Face avant · 1 case · bande 12", "group": "face", "canvas": {"w": 32, "h": 12, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "g1_bar", "type": "rect", "name": "Bande catégorie", "x": 0, "y": 0, "w": 32, "h": 1.4, "bg": "category_color", "border_radius": 0},
+      {"id": "g1_nom", "type": "text", "name": "Description", "x": 1, "y": 1.9, "w": 30, "h": 5.6, "field": "description", "font_size": 2.8, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 2, "line_height": 1.05, "fit": true, "min_size": 1.8},
+      {"id": "g1_pkg", "type": "badge", "name": "Boîtier", "x": 1, "y": 8, "w": 14, "h": 3.4, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 1.8, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "g1_loc", "type": "badge", "name": "Emplacement", "x": 16.5, "y": 8, "w": 14.5, "h": 3.4, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 1.8, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "mono", "prefix": ""}
+    ]
+  },
+  "face_2_fine": {
+    "label": "Face avant · 2 cases · bande 12", "group": "face", "canvas": {"w": 74, "h": 12, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "g2_bar", "type": "rect", "name": "Barre catégorie", "x": 0, "y": 0, "w": 2, "h": 12, "bg": "category_color", "border_radius": 0},
+      {"id": "g2_nom", "type": "text", "name": "Description", "x": 3.5, "y": 0.8, "w": 57, "h": 6, "field": "description", "font_size": 3.6, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 1, "line_height": 1.05, "fit": true, "min_size": 2.2},
+      {"id": "g2_pkg", "type": "badge", "name": "Boîtier", "x": 3.5, "y": 7.6, "w": 14, "h": 3.6, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 1.9, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "g2_loc", "type": "badge", "name": "Emplacement", "x": 19, "y": 7.6, "w": 15, "h": 3.6, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 1.9, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "mono", "prefix": ""},
+      {"id": "g2_ref", "type": "text", "name": "Réf. LCSC", "x": 35.5, "y": 8, "w": 25, "h": 3, "field": "lcsc_part_number", "font_size": 1.9, "font_weight": "400", "color": "#555555", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "g2_qr", "type": "qr", "name": "QR fiche", "x": 62.5, "y": 0.7, "w": 10.6, "h": 10.6, "show_label": false, "bg": "#ffffff"}
+    ]
+  },
+  "face_3_fine": {
+    "label": "Face avant · 3 cases · bande 12", "group": "face", "canvas": {"w": 116, "h": 12, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "g3_bar", "type": "rect", "name": "Barre catégorie", "x": 0, "y": 0, "w": 2, "h": 12, "bg": "category_color", "border_radius": 0},
+      {"id": "g3_img", "type": "image", "name": "Photo", "x": 3.5, "y": 0.8, "w": 10.4, "h": 10.4, "fit": "contain", "bg": "#ffffff", "border": false, "border_radius": 0.6, "opacity": 1},
+      {"id": "g3_nom", "type": "text", "name": "Description", "x": 15.5, "y": 0.8, "w": 86, "h": 6, "field": "description", "font_size": 3.8, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 1, "line_height": 1.05, "fit": true, "min_size": 2.2},
+      {"id": "g3_pkg", "type": "badge", "name": "Boîtier", "x": 15.5, "y": 7.6, "w": 15, "h": 3.6, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 1.9, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "g3_loc", "type": "badge", "name": "Emplacement", "x": 32, "y": 7.6, "w": 16, "h": 3.6, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 1.9, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "mono", "prefix": ""},
+      {"id": "g3_ref", "type": "text", "name": "Réf. LCSC", "x": 50, "y": 8, "w": 22, "h": 3, "field": "lcsc_part_number", "font_size": 1.9, "font_weight": "400", "color": "#555555", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "g3_mpn", "type": "text", "name": "MPN", "x": 72, "y": 8, "w": 30, "h": 3, "field": "manufacture_part_number", "font_size": 1.9, "font_weight": "400", "color": "#555555", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "g3_qr", "type": "qr", "name": "QR fiche", "x": 104.5, "y": 0.7, "w": 10.6, "h": 10.6, "show_label": false, "bg": "#ffffff"}
+    ]
+  },
+  "face_4_fine": {
+    "label": "Face avant · 4 cases · bande 12", "group": "face", "canvas": {"w": 158, "h": 12, "bg": "#ffffff"},
+    "blocks": [
+      {"id": "g4_bar", "type": "rect", "name": "Barre catégorie", "x": 0, "y": 0, "w": 2, "h": 12, "bg": "category_color", "border_radius": 0},
+      {"id": "g4_img", "type": "image", "name": "Photo", "x": 3.5, "y": 0.8, "w": 10.4, "h": 10.4, "fit": "contain", "bg": "#ffffff", "border": false, "border_radius": 0.6, "opacity": 1},
+      {"id": "g4_nom", "type": "text", "name": "Description", "x": 15.5, "y": 0.8, "w": 128, "h": 6, "field": "description", "font_size": 4, "font_weight": "700", "color": "#111111", "align": "left", "valign": "middle", "line_clamp": 1, "line_height": 1.05, "fit": true, "min_size": 2.2},
+      {"id": "g4_pkg", "type": "badge", "name": "Boîtier", "x": 15.5, "y": 7.6, "w": 16, "h": 3.6, "field": "package", "bg": "#ececec", "color": "#222222", "font_size": 1.9, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "Arial", "prefix": ""},
+      {"id": "g4_loc", "type": "badge", "name": "Emplacement", "x": 33, "y": 7.6, "w": 16, "h": 3.6, "field": "location", "bg": "category_color", "color": "#ffffff", "font_size": 1.9, "font_weight": "700", "border_radius": 0.6, "align": "center", "font_family": "mono", "prefix": ""},
+      {"id": "g4_ref", "type": "text", "name": "Réf. LCSC", "x": 51, "y": 8, "w": 22, "h": 3, "field": "lcsc_part_number", "font_size": 1.9, "font_weight": "400", "color": "#555555", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "g4_mpn", "type": "text", "name": "MPN", "x": 74, "y": 8, "w": 36, "h": 3, "field": "manufacture_part_number", "font_size": 1.9, "font_weight": "400", "color": "#555555", "align": "left", "font_family": "mono", "line_clamp": 1},
+      {"id": "g4_cat", "type": "text", "name": "Catégorie", "x": 111, "y": 8, "w": 32, "h": 3, "field": "category", "font_size": 1.8, "font_weight": "400", "color": "#666666", "align": "left", "line_clamp": 1},
+      {"id": "g4_qr", "type": "qr", "name": "QR fiche", "x": 146.5, "y": 0.7, "w": 10.6, "h": 10.6, "show_label": false, "bg": "#ffffff"}
+    ]
+  }
+}

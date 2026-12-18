@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Commandes · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% macro vendor_badge(v, big=False) -%}
+  <span class="orl-vend {{ 'orl-vend--big' if big }}" style="--vc: {{ v.color }}" title="{{ v.name }}">
+    <b>{{ v.short }}</b>{% if v.logo %}<img src="{{ v.logo }}" alt="" onerror="this.remove()">{% endif %}
+  </span>
+{%- endmacro %}
+
+{% block content %}
+<div class="orl" data-orl data-selected="{{ selected or '' }}" data-tracking="{{ 1 if tracking_on else 0 }}">
+
+  {# ───────── En-tête ───────── #}
+  <div class="orl-head">
+    <div>
+      <h1 class="orl-title">Commandes</h1>
+      <span class="orl-sub"><b class="mono">{{ dash.on_the_way }}</b> en route · <b class="mono">{{ dash.to_receive|length }}</b> à réceptionner · <b class="mono">{{ euro(dash.spend_total) }}</b> ce mois-ci</span>
+    </div>
+    <span class="orl-head__acts">
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('orders.new', source='reorder') }}"><svg class="icon"><use href="#i-download"/></svg> Commander le réappro</a>
+      <a class="btn btn--sm" href="{{ url_for('orders.new') }}"><svg class="icon"><use href="#i-plus"/></svg> Nouvelle commande</a>
+    </span>
+  </div>
+
+  {# ───────── Tuiles ───────── #}
+  <section class="orl-tiles">
+    <div class="orl-tile">
+      <span class="orl-lbl">En route</span>
+      <span class="orl-tile__num"><b class="mono">{{ dash.on_the_way }}</b><span>colis</span></span>
+      <span class="orl-tile__more">{% if next_view %}Prochain : <a href="{{ url_for('orders.index', id=next_view.id) }}">{{ next_view.vendor.name }}</a>, {{ next_view.eta|lower if next_view.eta != '—' else next_view.status|lower }}{% else %}Rien en route.{% endif %}</span>
+    </div>
+    <div class="orl-tile {{ 'orl-tile--warn' if dash.to_receive }}">
+      <span class="orl-lbl">À réceptionner</span>
+      <span class="orl-tile__num"><b class="mono">{{ dash.to_receive|length }}</b><span>{{ 'colis livré' if dash.to_receive|length == 1 else 'colis livrés' }}</span></span>
+      <span class="orl-tile__more">{% if dash.to_receive %}{% set t = dash.to_receive[0] %}<a href="{{ url_for('orders.index', id=t['id']) }}">{{ t['vendor'] }} {{ t['order_number'] }}</a> : vérifie le colis et ajoute-le au stock{% else %}Tout ce qui est arrivé est rangé.{% endif %}</span>
+    </div>
+    <div class="orl-tile">
+      <span class="orl-lbl">Pièces attendues</span>
+      <span class="orl-tile__num"><b class="mono">{{ dash.awaited }}</b><span>ligne{{ 's' if dash.awaited > 1 }}</span></span>
+      <span class="orl-tile__more">{% if dash.awaited_out or dash.awaited_unblock %}{% if dash.awaited_out %}dont <b class="orl-danger">{{ dash.awaited_out }} en rupture</b> chez toi{% endif %}{% if dash.awaited_out and dash.awaited_unblock %} · {% endif %}{% if dash.awaited_unblock %}{{ dash.awaited_unblock }} qui débloque{{ 'nt' if dash.awaited_unblock > 1 }} un projet{% endif %}{% else %}Rien de bloquant en attente.{% endif %}</span>
+    </div>
+    <div class="orl-tile">
+      <span class="orl-lbl">Dépensé ce mois-ci</span>
+      <span class="orl-tile__num"><b class="mono">{{ euro(dash.spend_total) }}</b></span>
+      {% if spend %}
+      <span class="orl-spend">{% for s in spend %}<i style="flex: {{ s.total }}; background: {{ s.color }}" title="{{ s.vendor }} · {{ euro(s.total) }}"></i>{% endfor %}</span>
+      <span class="orl-tile__more">{% for s in spend[:4] %}{{ s.vendor }}{{ ' · ' if not loop.last }}{% endfor %}</span>
+      {% else %}<span class="orl-tile__more">Aucune commande ce mois-ci.</span>{% endif %}
+    </div>
+  </section>
+
+  {# ───────── Filtres ───────── #}
+  <div class="orl-bar">
+    <nav class="orl-chips" aria-label="Portée">
+      {% for key, label, n in scopes %}
+      <a class="orl-chip {{ 'is-on' if scope == key }}" href="{{ url_for('orders.index', scope=key if key != 'open' else None, q=q or None) }}">{{ label }} <b>{{ n }}</b></a>
+      {% endfor %}
+    </nav>
+    {% if tracking_on %}<button type="button" class="orl-link" data-orl-refresh title="Interroger {{ tracking_name }} maintenant"><svg class="icon"><use href="#i-refresh"/></svg> Actualiser le suivi</button>
+    {% else %}<a class="orl-link" href="{{ url_for('settings.index') }}#integ" title="Réglages → Intégrations">Suivi automatique : non configuré</a>{% endif %}
+    <form class="orl-search" method="get" action="{{ url_for('orders.index') }}" role="search">
+      {% if scope != 'open' %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ q }}" placeholder="N°, vendeur, composant commandé…" aria-label="Chercher une commande">
+    </form>
+  </div>
+
+  {% if rows %}
+  <div class="orl-layout">
+    {# ───────── Liste ───────── #}
+    <section class="orl-list">
+      {% for r in rows %}
+      <a class="orl-card is-{{ r.tone }} {{ 'is-sel' if r.id == selected }}" href="{{ url_for('orders.index', id=r.id, scope=scope if scope != 'open' else None, q=q or None) }}" data-orl-item="{{ r.id }}">
+        <span class="orl-card__top">
+          {{ vendor_badge(r.vendor) }}
+          <span class="orl-card__id">
+            <span class="orl-card__name"><b>{{ r.vendor.name }}</b>{% if r.num %}<span class="mono">{{ r.num }}</span>{% endif %}{% if r.project %}<span class="orl-proj">▣ {{ r.project }}</span>{% endif %}</span>
+            <span class="orl-card__meta">Commandé le {{ r.date }} · {{ r.n_lines }} ligne{{ 's' if r.n_lines > 1 }} · {{ r.total }}</span>
+          </span>
+          <span class="orl-card__eta"><b>{{ r.eta }}</b><span>{{ r.eta_lbl }}</span></span>
+        </span>
+        <span class="orl-card__track">
+          <span class="orl-steps">{% for s in r.steps %}<i class="{{ 'is-on' if s.on }}" title="{{ s.label }}"></i>{% endfor %}</span>
+          <span class="orl-card__status"><b>{{ r.status }}</b> <span>{{ r.event }}</span></span>
+          {% if r.can_receive %}<span class="btn btn--sm">Réceptionner</span>{% endif %}
+        </span>
+      </a>
+      {% endfor %}
+      <p class="orl-hint">{% if tracking_on %}Le suivi se met à jour tout seul via {{ tracking_name }}, au plus toutes les 2 heures.{% else %}Pour un suivi automatique, renseigne une clé 17TRACK ou TrackingMore dans Réglages → Intégrations.{% endif %} Les commandes réceptionnées depuis plus de 30 jours passent dans « Archivées ».</p>
+    </section>
+
+    {# ───────── Détail ───────── #}
+    <aside class="orl-panel" data-orl-panel aria-live="polite">
+      {% if selected %}<div class="orl-panel__loading">Chargement…</div>{% endif %}
+    </aside>
+  </div>
+  {% else %}
+  <div class="orl-empty">
+    <svg class="icon icon-lg"><use href="#i-package"/></svg>
+    {% if q %}<b>Aucune commande ne correspond à « {{ q }} ».</b>
+    {% elif scope == 'open' %}<b>Rien en cours.</b><span>Prépare une commande depuis ton réappro ou les manques d'un projet.</span>
+    {% else %}<b>Rien ici.</b>{% endif %}
+    <a class="btn btn--sm" href="{{ url_for('orders.new') }}"><svg class="icon"><use href="#i-plus"/></svg> Nouvelle commande</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

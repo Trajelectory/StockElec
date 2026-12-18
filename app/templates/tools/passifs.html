@@ -1,0 +1,74 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    <b class="fc-card-title">Code couleur des résistances</b>
+    {{ modes([('to', 'Valeur → anneaux'), ('from', 'Anneaux → valeur')]) }}
+    <div class="tl-fields tl-fields--3" data-when="to">
+      {{ field('r', 'Valeur', '4k7', 'Ω') }}
+      <label class="tl-f">Anneaux<span class="tl-in"><select class="fc-select" data-bands><option value="4">4 anneaux (E12 / E24)</option><option value="5">5 anneaux (1 %)</option></select></span></label>
+      <label class="tl-f">Tolérance<span class="tl-in"><select class="fc-select" data-tol>
+        <option value="or">± 5 % (or)</option><option value="argent">± 10 % (argent)</option><option value="marron">± 1 % (marron)</option><option value="rouge">± 2 % (rouge)</option>
+      </select></span></label>
+    </div>
+    <div class="fc-bandpick" data-when="from" hidden data-pick></div>
+    <div class="fc-resistor" data-resistor></div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Lecture', 'tl-res--accent') }}
+      {{ res('second', 'Fourchette') }}
+      {{ res('third', 'Dans ton stock') }}
+    </div>
+  </div>
+  <div class="tl-card">
+    <b class="fc-card-title">Les couleurs</b>
+    <div class="fc-colors" data-colors></div>
+    <span class="tl-muted">Lis la résistance avec l'anneau de tolérance (souvent or, un peu écarté) à droite. En 5 anneaux, les trois premiers sont des chiffres.</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Séries de valeurs normalisées</h2>
+    <div class="fc-series">
+      <div><b>E6 · ±20 %</b><span class="mono">1,0 1,5 2,2 3,3 4,7 6,8</span></div>
+      <div><b>E12 · ±10 %</b><span class="mono">1,0 1,2 1,5 1,8 2,2 2,7 3,3 3,9 4,7 5,6 6,8 8,2</span></div>
+      <div><b>E24 · ±5 %</b><span class="mono">1,0 1,1 1,2 1,3 1,5 1,6 1,8 2,0 2,2 2,4 2,7 3,0 3,3 3,6 3,9 4,3 4,7 5,1 5,6 6,2 6,8 7,5 8,2 9,1</span></div>
+    </div>
+    <span class="tl-muted">Chaque valeur existe à toutes les décades : 4,7 Ω, 47 Ω, 470 Ω, 4,7 kΩ… En CMS, « 472 » = 47 × 10² = 4,7 kΩ (voir l'outil Code résistance SMD).</span>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Condensateurs céramiques : le diélectrique compte</h2>
+    <div class="fc-table fc-table--4">
+      <div class="fc-tr fc-th"><span>Code</span><span>Plage de température</span><span>Variation</span><span>Pour quoi</span></div>
+      <div class="fc-tr"><span class="mono">C0G (NP0)</span><span class="mono">−55 à +125 °C</span><span class="mono">0 ± 30 ppm/°C</span><span>filtres, oscillateurs, temporisations précises</span></div>
+      <div class="fc-tr"><span class="mono">X7R</span><span class="mono">−55 à +125 °C</span><span class="mono">± 15 %</span><span>découplage, usage général</span></div>
+      <div class="fc-tr"><span class="mono">X5R</span><span class="mono">−55 à +85 °C</span><span class="mono">± 15 %</span><span>découplage, fortes valeurs en petit boîtier</span></div>
+      <div class="fc-tr"><span class="mono">Y5V</span><span class="mono">−30 à +85 °C</span><span class="mono">+22 / −82 %</span><span>à éviter sauf découplage peu exigeant</span></div>
+    </div>
+    <div class="fc-notes">
+      {% call note('piege', 'Un X5R ou X7R perd de la capacité sous tension') %}La variation du tableau ne parle que de température. Sous tension continue, un 10 µF X5R en 0603 peut ne plus valoir qu'une fraction de sa valeur à sa tension nominale. Regarde la courbe « DC bias » du fabricant, ou prends une tension nominale bien supérieure et un boîtier plus gros.{% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Diodes</h2>
+    <div class="fc-table">
+      <div class="fc-tr fc-th"><span>Type</span><span>Exemple</span><span>Pour quoi</span></div>
+      <div class="fc-tr"><span>Redressement</span><span>1N4001 à 1N4007 : 1 A, 50 à 1 000 V</span><span>redresser le secteur, protection contre l'inversion (lente, chute ≈ 0,7 à 1 V)</span></div>
+      <div class="fc-tr"><span>Signal</span><span>1N4148</span><span>petits courants, commutation rapide, logique à diodes</span></div>
+      <div class="fc-tr"><span>Schottky</span><span>1N5819 : 40 V, 1 A, VF ≤ 0,6 V à 1 A</span><span>faible chute : roue libre, convertisseurs, protection d'entrée ; fuit davantage en inverse</span></div>
+      <div class="fc-tr"><span>Zener</span><span>BZX… (tension dans la référence)</span><span>référence de tension, écrêtage ; toujours avec une résistance série</span></div>
+      <div class="fc-tr"><span>TVS</span><span>SMBJ…, ESD…</span><span>absorber les surtensions et décharges électrostatiques sur les connecteurs</span></div>
+    </div>
+  </section>
+
+  {{ sources([
+    ('IEC 60062 — code des couleurs ; IEC 60063 — séries E', ''),
+    ('EIA-198 — codes de température des céramiques (C0G, X7R, X5R, Y5V)', ''),
+    ('onsemi 1N5819 — 40 V, 1 A, VF max 0,6 V à 1 A', 'https://elcodis.com/parts/382255/1N5819G_p2.html'),
+  ]) }}
+</div>
+{% endblock %}

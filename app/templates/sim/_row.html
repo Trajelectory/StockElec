@@ -1,0 +1,12 @@
+<tr class="sm-row" data-row="{{ it.id }}" data-status="{{ it.status }}" data-family="{{ it.family }}"
+    data-q="{{ (it.lcsc ~ ' ' ~ it.mpn ~ ' ' ~ it.category ~ ' ' ~ it.manufacturer ~ ' ' ~ it.description)|lower }}">
+  <td class="sm-col-chk"><input type="checkbox" data-check="{{ it.id }}" aria-label="Sélectionner {{ it.mpn }}"
+      {{ 'disabled' if it.status in ('native', 'unsupported', 'nosymbol', 'skip') }}></td>
+  <td><span class="sm-name"><b>{{ it.mpn or it.lcsc or ('#' ~ it.id) }}</b><span class="sm-muted mono">{{ it.lcsc }}{% if it.package %} · {{ it.package }}{% endif %}</span></span></td>
+  <td><span class="sm-fam">{{ it.family_label }}</span>{% if it.reason %}<span class="sm-muted sm-reason">{{ it.reason }}</span>{% endif %}</td>
+  <td><div class="sm-kp">{% for kp in key_params(it) %}<span class="sm-kv {{ 'is-default' if kp.source == 'défaut' }} {{ 'is-manual' if kp.source == 'manuel' }}" title="{{ kp.label }} · {{ kp.source }}">{{ kp.text }}</span>{% endfor %}
+    {% if it.missing %}<span class="sm-miss">manque : {{ it.missing|join(', ') }}</span>{% endif %}</div></td>
+  <td class="sm-muted">{{ it.roles_note if it.family not in ('native', 'unsupported') and it.status != 'nosymbol' else '' }}</td>
+  <td><span class="sm-pill sm-pill--{{ it.status_tone }}">{{ it.status_label }}</span></td>
+  <td class="sm-col-act">{% if it.family not in ('native', 'unsupported') %}<button type="button" class="btn btn--ghost btn--sm" data-open="{{ it.id }}">Détail</button>{% endif %}</td>
+</tr>

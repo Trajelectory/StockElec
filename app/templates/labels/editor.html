@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% block title %}{{ model.name }} · Étiquettes · {{ app_name }}{% endblock %}
+{% block main_class %}le-main{% endblock %}
+{% block content %}
+{#  Éditeur d'étiquettes « studio » : menus, barre d'options, outils, plans de travail (une étiquette
+    déclinée en plusieurs largeurs), panneaux ancrés, données de test et barre d'état.
+    Tout le comportement est dans static/js/labels/editor.js. #}
+<div class="lx" data-le>
+
+  {# ───────── Barre de menus ───────── #}
+  <header class="lx-menubar">
+    <a class="lx-home" href="{{ url_for('labels.index') }}" title="Retour à la bibliothèque"><svg class="icon"><use href="#i-arrow-left"/></svg></a>
+    <nav class="lx-menus" data-lx-menus aria-label="Menus"></nav>
+    <span class="lx-menubar__mid">
+      <input class="lx-name" data-le-name value="{{ model.name }}" maxlength="80" aria-label="Nom du modèle" spellcheck="false">
+      <span class="lx-save" data-le-save aria-live="polite"></span>
+    </span>
+    <span class="lx-menubar__right">
+      <button class="lx-ib" type="button" data-lx-cmd="undo" title="Annuler · Ctrl+Z" aria-label="Annuler"><svg viewBox="0 0 24 24" class="icon"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button class="lx-ib" type="button" data-lx-cmd="redo" title="Rétablir · Ctrl+Y" aria-label="Rétablir"><svg viewBox="0 0 24 24" class="icon"><path d="m15 14 5-5-5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9a5 5 0 0 0 0 10h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <a class="btn btn--sm" data-le-print href="{{ url_for('labels.print_page', model=model.id) }}"><svg class="icon"><use href="#i-file"/></svg> Imprimer…</a>
+    </span>
+  </header>
+
+  {# ───────── Barre d'options (dépend de l'outil et de la sélection) ───────── #}
+  <div class="lx-optbar" data-lx-opts></div>
+
+  <div class="lx-body">
+    {# ───────── Outils ───────── #}
+    <nav class="lx-tools" data-lx-tools aria-label="Outils"></nav>
+
+    {# ───────── Centre : onglets, plans de travail, données ───────── #}
+    <section class="lx-center">
+      <div class="lx-tabs" data-lx-tabs></div>
+      <div class="lx-stage" data-lx-stage>
+        <div class="lx-ruler lx-ruler--corner" title="Glisse depuis une règle pour poser un repère"></div>
+        <div class="lx-ruler lx-ruler--h" data-lx-rh><div data-lx-rh-in></div></div>
+        <div class="lx-ruler lx-ruler--v" data-lx-rv><div data-lx-rv-in></div></div>
+        <div class="lx-ws" data-lx-ws tabindex="-1">
+          <div class="lx-world" data-lx-world></div>
+        </div>
+        <aside class="lx-nav" data-lx-nav hidden>
+          <div class="lx-nav__head"><b>Sur le bac</b><span data-lx-nav-read></span><button type="button" class="lx-ib lx-ib--xs" data-lx-cmd="nav" aria-label="Fermer">×</button></div>
+          <div class="lx-nav__bin" data-lx-nav-bin></div>
+          <div class="lx-nav__sub">Vu depuis l'établi</div>
+          <div class="lx-nav__far" data-lx-nav-far></div>
+        </aside>
+      </div>
+      <div class="lx-data" data-lx-data>
+        <div class="lx-data__head">
+          <b>Données</b>
+          <span class="lx-seg" data-lx-dtabs>
+            <button type="button" data-dt="bench" class="is-on">Banc d'essai</button>
+            <button type="button" data-dt="stock">Tout le stock</button>
+            <button type="button" data-dt="tray">Un plateau</button>
+          </span>
+          <span class="lx-data__tools" data-lx-dtools></span>
+          <span class="lx-data__sample">
+            <button type="button" class="lx-ib lx-ib--xs" data-lx-sample="-1" aria-label="Composant précédent">‹</button>
+            <span data-lx-sample-name></span>
+            <button type="button" class="lx-ib lx-ib--xs" data-lx-sample="1" aria-label="Composant suivant">›</button>
+          </span>
+          <button type="button" class="lx-ib lx-ib--xs" data-lx-cmd="data" title="Replier / déplier" aria-label="Replier les données">▾</button>
+        </div>
+        <div class="lx-data__body" data-lx-dbody></div>
+      </div>
+    </section>
+
+    {# ───────── Panneaux ancrés ───────── #}
+    <aside class="lx-dock" data-lx-dock>
+      <section class="lx-pn lx-pn--props" data-pn="props">
+        <div class="lx-pn__head"><span class="lx-pn__tabs"><button type="button" class="is-on" data-pt="props">Propriétés</button></span></div>
+        <div class="lx-pn__body" data-le-props></div>
+      </section>
+      <section class="lx-pn lx-pn--layers" data-pn="layers">
+        <div class="lx-pn__head"><span class="lx-pn__tabs">
+          <button type="button" class="is-on" data-pt="layers">Calques</button><button type="button" data-pt="fields">Champs</button><button type="button" data-pt="tpl">Modèles</button>
+        </span><span class="lx-pn__meta mono" data-lx-layer-count></span></div>
+        <div class="lx-pn__body" data-pb="layers"><div class="lx-layers" data-lx-layers role="listbox" aria-label="Calques"></div></div>
+        <div class="lx-pn__body" data-pb="fields" hidden></div>
+        <div class="lx-pn__body" data-pb="tpl" hidden></div>
+      </section>
+      <section class="lx-pn lx-pn--sw" data-pn="sw">
+        <div class="lx-pn__head"><span class="lx-pn__tabs">
+          <button type="button" class="is-on" data-pt="sw">Nuancier</button><button type="button" data-pt="hist">Historique</button>
+        </span></div>
+        <div class="lx-pn__body" data-pb="sw"></div>
+        <div class="lx-pn__body" data-pb="hist" hidden></div>
+      </section>
+    </aside>
+  </div>
+
+  {# ───────── Barre d'état ───────── #}
+  <footer class="lx-status" data-lx-status>
+    <span>Zoom <b data-st="zoom"></b></span>
+    <span>Curseur <b class="mono" data-st="cursor">—</b></span>
+    <span>Sélection <b class="mono" data-st="sel">—</b></span>
+    <span>Plan <b data-st="ab"></b></span>
+    <span class="lx-status__right">
+      <button type="button" class="lx-health" data-lx-health title="Vérifié sur tout ton stock : voir le banc d'essai"><span class="lx-health__bar"><i class="is-ok"></i><i class="is-warn"></i><i class="is-bad"></i></span><span data-st="health">Vérification…</span></button>
+    </span>
+  </footer>
+
+  <div class="lx-ctx" data-lx-ctx hidden role="menu"></div>
+  <div class="lx-toast" data-le-toast hidden role="status"><span data-le-toast-msg></span><button type="button" data-le-toast-undo>Annuler</button></div>
+  <dialog class="lx-dlg" data-lx-keys>
+    <h3>Raccourcis</h3>
+    <div class="lx-keys" data-lx-keys-list></div>
+    <form method="dialog"><button class="btn btn--sm">Fermer</button></form>
+  </dialog>
+  <input type="file" accept="application/json,.json" data-le-import-file hidden>
+</div>
+
+<script type="application/json" data-le-data>
+{
+  "model": {{ {"id": model.id, "name": model.name, "layout": model.layout} | tojson }},
+  "family": {{ family | tojson }},
+  "familyName": {{ family_name | tojson }},
+  "others": {{ others | tojson }},
+  "samples": {{ samples | tojson }},
+  "trays": {{ trays | tojson }},
+  "saveUrl": {{ url_for('labels.save_model', model_id=0) | tojson }},
+  "editUrl": {{ url_for('labels.edit', model_id=0) | tojson }},
+  "libraryUrl": {{ url_for('labels.index') | tojson }},
+  "stockUrl": {{ url_for('labels.api_stock') | tojson }},
+  "componentsUrl": {{ url_for('labels.api_components') | tojson }},
+  "printUrl": {{ url_for('labels.print_page') | tojson }}
+}
+</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendor/html2canvas.min.js') }}" defer></script>
+{% endblock %}

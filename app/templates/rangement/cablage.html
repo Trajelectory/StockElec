@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Câblage {{ c.name }} · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% macro amp(v) %}{{ ('%.1f' % v)|replace('.', ',') }} A{% endmacro %}
+
+{% block content %}
+{% set R = c.reglages %}
+<div class="cab" data-cablage data-url="{{ url_for('leds.cablage_reglages', storage_id=c.id) }}" data-verif-url="{{ url_for('leds.verifier', storage_id=c.id) }}" data-off-url="{{ url_for('leds.all_off') }}">
+  <div class="cab-head">
+    <a class="btn btn--ghost btn--sm" href="{{ url_for('rangement.index', storage=c.id) }}">← Rangement</a>
+    <h1>Plan de câblage</h1>
+    <span class="cab-sub">{{ c.name }} · {{ c.trays|length }} tiroir{{ 's' if c.trays|length > 1 }} · {{ c.total }} LED{% if c.ip %} · ESP32 <span class="mono">{{ c.ip }}</span>{% else %} · pas d'IP d'ESP32{% endif %}</span>
+    <div class="cab-tools">
+      <span class="cab-msg" data-cab-msg></span>
+      <button class="btn btn--ghost btn--sm" type="button" data-cab-verif>Mode vérification</button>
+      <button class="btn btn--ghost btn--sm" type="button" data-cab-off>Éteindre</button>
+      <button class="btn btn--primary btn--sm" type="button" onclick="window.print()">Imprimer / PDF</button>
+    </div>
+  </div>
+
+  <form class="cab-opts" data-cab-opts>
+    <label>LED par barrette <input type="number" name="barrette" min="1" max="30" value="{{ R.barrette }}"></label>
+    <label>Sorties 5 V du controller <input type="number" name="sorties" min="1" max="8" value="{{ R.sorties }}"></label>
+    <label>Course des tiroirs <input type="number" name="course" min="0" max="200" value="{{ R.course }}"> cm</label>
+    <label>Fusibles <input type="number" name="fusible" min="1" max="30" value="{{ R.fusible }}"> A</label>
+    <label title="Courant d'une LED en blanc à 100 % : à vérifier sur la datasheet de tes LED">LED blanc 100 % <input type="number" name="ma_max" min="10" max="120" value="{{ R.ma_max }}"> mA</label>
+    <label title="Courant d'une LED éteinte : à vérifier sur la datasheet">LED éteinte <input type="number" name="ua_repos" min="0" max="5000" step="100" value="{{ R.ua_repos }}"> µA</label>
+    <span class="cab-opts__note">LED par façade ({{ c.nf }}) et luminosité ({{ R.bri }} %) : Réglages → Général. Côté d'arrivée : plan du Rangement.</span>
+  </form>
+
+  {# ───── Page 1 : vue d'ensemble ───── #}
+  <section class="cab-sheet">
+    <div class="cab-sh-top"><h2>{{ c.name }} — vue d'ensemble</h2>
+      <span>{{ c.total }} LED · 2 lignes de données · {{ R.sorties }} sortie{{ 's' if R.sorties > 1 }} 5 V</span>
+      <span class="cab-r">Plan généré par StockElec le {{ now_txt }}</span></div>
+    <div class="cab-ov">
+      <div>
+        <p class="cab-lbl">Câblage (vue de face, controller à l'arrière)</p>
+        <svg class="cab-ov-svg" data-cab-ov></svg>
+        <div class="cab-leg"><span><i style="background:#c2410c"></i>5 V (une sortie fusible)</span><span><i style="background:#7c3aed"></i>Données façades (GPIO 1, de façade en façade)</span><span><i style="background:#2563c9"></i>Données cases (GPIO 2, tiroir après tiroir, retour par l'arrière)</span></div>
+      </div>
+      <div>
+        <p class="cab-lbl">Numéros WLED</p>
+        <table class="cab-t">
+          <tr><th>Tiroir</th><th>Façade</th><th>Cases</th><th>Arrivée</th><th>Sortie 5 V</th><th>Données cases</th></tr>
+          {% for t in c.trays %}
+          <tr><td><b>{{ t.label }}</b></td><td class="mono">{{ t.front_txt if c.nf else '—' }}</td><td class="mono">{{ t.first }}–{{ t.last }}</td><td>{{ t.entree }}</td>
+            <td><select class="cab-sel" data-cab-sortie="{{ t.id }}">{% for s in range(1, R.sorties + 1) %}<option value="{{ s }}" {{ 'selected' if s == t.sortie }}>OUT{{ s }}</option>{% endfor %}</select><span class="cab-print">OUT{{ t.sortie }}</span></td>
+            <td>{{ 'GPIO 2 du controller' if loop.first else 'retour de ' ~ c.trays[loop.index0 - 1].label }}</td></tr>
+          {% endfor %}
+        </table>
+        <p class="cab-note">Réglage WLED : sortie 1 = GPIO des façades, début 0, {{ c.F }} LED · sortie 2 = GPIO des cases, début {{ c.F }}, {{ c.C }} LED.{% if c.rev_f %} Bande des façades branchée par l'autre bout (numéros inversés).{% endif %}</p>
+
+        <p class="cab-lbl">Bilan électrique <span class="cab-lbl-n">estimation : vérifie les courants sur la datasheet de tes LED</span></p>
+        <table class="cab-t">
+          <tr><th>Sortie</th><th>Alimente</th><th>LED</th><th>Au repos</th><th>Tous les bacs allumés</th><th>Tout en blanc</th></tr>
+          {% for s in c.sorties %}
+          <tr class="{{ 'is-empty' if not s.trays }}"><td><b>OUT{{ s.num }}</b></td><td>{{ s.trays|join(' + ') or '—' }}{% if s.partage %} <span class="cab-warn">partagée</span>{% endif %}</td>
+            <td>{{ s.leds }}</td><td>{{ amp(s.a_repos) }}</td>
+            <td class="{{ 'cab-bad' if s.kit_trop }}">{{ amp(s.a_kit) }}</td>
+            <td class="{{ 'cab-warn' if s.max_trop }}">{{ amp(s.a_max) }}{% if s.max_trop %} ⚠{% endif %}</td></tr>
+          {% endfor %}
+          <tr class="cab-tot"><td colspan="2"><b>Total</b></td><td>{{ c.total_a.leds }}</td><td>{{ amp(c.total_a.a_repos) }}</td><td>{{ amp(c.total_a.a_kit) }}</td><td>{{ amp(c.total_a.a_max) }}</td></tr>
+        </table>
+        <p class="cab-note">Calcul à {{ R.bri }} % de luminosité, {{ R.ma_max }} mA par LED en blanc à 100 % et {{ R.ua_repos }} µA par LED éteinte. « Tous les bacs allumés » = la rangée avant de chaque bac occupé + la façade (mode kit).
+          {% set trop = c.sorties|selectattr('max_trop')|list %}
+          {% if trop %}<b>Tout en blanc dépasse le fusible de {{ R.fusible }} A sur {% for s in trop %}OUT{{ s.num }}{{ ', ' if not loop.last }}{% endfor %}</b> : règle le limiteur de courant de WLED (LED Preferences → ABL) à {{ trop[0].abl|string|replace('.', ',') }} A par sortie, ou baisse la luminosité.{% endif %}
+          {% if c.manque_sortie %}<b>{{ c.trays|length }} tiroirs pour {{ R.sorties }} sorties</b> : certains tiroirs partagent une sortie.{% endif %}</p>
+      </div>
+    </div>
+    <div class="cab-ov2">
+      {% if R.sorties == 4 %}
+      <div><p class="cab-lbl">Connecteur J3 du controller — Mini-Fit Jr 2 × 6 (vue côté fils)</p>
+        <div class="cab-pin">
+          <div class="d1"><b>7</b>DATA1 façades</div><div class="d2"><b>8</b>DATA2 cases</div>
+          {% for s in range(1, 5) %}<div class="p"><b>{{ 8 + s }}</b>OUT{{ s }}</div>{% endfor %}
+          {% for g in range(1, 7) %}<div><b>{{ g }}</b>GND</div>{% endfor %}
+        </div></div>
+      {% endif %}
+      <div><p class="cab-lbl">À préparer</p>
+        <table class="cab-t cab-t--list">
+          <tr><td>Barrettes de {{ R.barrette }} LED</td><td class="mono">{{ c.liste.barrettes }}</td>
+              <td>Câbles tiroir 3 fils (5 V, GND, données), boucle de {{ c.liste.boucle }} cm</td><td class="mono">{{ c.liste.cables_tiroir }}</td></tr>
+          {% if c.liste.courtes %}<tr><td>Barrettes courtes (coupées)</td><td class="mono">{{ c.liste.courtes }}</td><td></td><td></td></tr>{% endif %}
+          <tr><td>Retours de rangée</td><td class="mono">{{ c.liste.retours }}</td>
+              <td>Fils de retour vers l'arrière (rainure opposée)</td><td class="mono">{{ c.liste.fils_retour }}</td></tr>
+          {% if c.liste.liaisons_facade %}<tr><td>Liaisons façade → façade</td><td class="mono">{{ c.liste.liaisons_facade }}</td><td></td><td></td></tr>{% endif %}
+        </table></div>
+    </div>
+    <div class="cab-foot"><span>StockElec · {{ c.name }}</span><span>Page 1 / {{ c.trays|length + 1 }}</span></div>
+  </section>
+
+  {# ───── Une page par tiroir ───── #}
+  {% for t in c.trays %}
+  <section class="cab-sheet">
+    <div class="cab-sh-top"><h2>Tiroir {{ t.label }} — vu de dessus</h2>
+      <span>{{ t.cols }} × {{ t.rows }} cases · {{ t.bars|length }} barrette{{ 's' if t.bars|length > 1 }} · LED {{ t.first }} → {{ t.last }} · OUT{{ t.sortie }}</span>
+      <span class="cab-r">Arrivée du câble : {{ t.entree }}, au fond
+        <button class="btn btn--ghost btn--xs cab-noprint" type="button" data-cab-verif="{{ t.id }}">Vérifier ce tiroir</button></span></div>
+    <svg class="cab-tray-svg" data-cab-tray="{{ loop.index0 }}"></svg>
+    <div class="cab-leg"><span><i style="background:#2563c9"></i>Barrette posée DIN à gauche (données vers la droite)</span><span><i style="background:#0f8a7e"></i>Barrette retournée, DIN à droite (données vers la gauche)</span>{% if t.courtes %}<span><i style="background:#fff;border:1.5px dashed #b45309"></i>Barrette courte</span>{% endif %}<span>– – plaques {{ R.plaque }} × {{ R.plaque }}</span><span><b style="color:#d4232a">●</b> 1<sup>re</sup> LED · <b style="color:#16a34a">●</b> dernière LED (mode vérification)</span></div>
+    <div class="cab-foot"><span>StockElec · {{ c.name }}</span><span>Page {{ loop.index + 1 }} / {{ c.trays|length + 1 }}</span></div>
+  </section>
+  {% endfor %}
+  <script type="application/json" data-cab-data>{{ c|tojson }}</script>
+</div>
+{% endblock %}

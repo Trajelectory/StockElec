@@ -1,0 +1,412 @@
+{% extends 'base.html' %}
+{% block title %}{{ c['mpn'] or c['description'] or c['lcsc_part_number'] }} · {{ app_name }}{% endblock %}
+{% block content %}
+{% set qty = c['quantity'] or 0 %}
+{% set minq = c['min_stock'] or 0 %}
+{% set state = 'out' if qty <= 0 else ('low' if minq > 0 and qty <= minq else 'ok') %}
+{% set state_label = {'ok': 'En stock', 'low': 'Stock bas', 'out': 'Rupture'}[state] %}
+{% set has_kicad = kicad and (kicad['symbol'] or kicad['footprint'] or kicad['model_3d']) %}
+{% set title = c['mpn'] or c['lcsc_part_number'] or c['description'] or 'Sans nom' %}
+{% set subtitle = c['description'] if c['description'] and c['description'] != title else (c['description_long'] or '') %}
+{% set cat_png = url_for('static', filename='img/categories/' ~ (c | cat_icon) ~ '.png') %}
+{% set kdl_symbol = url_for('kicad.download_file', lcsc_ref=c['lcsc_part_number'], file_type='symbol') if c['lcsc_part_number'] else url_for('kicad.download_component_file', component_id=c['id'], file_type='symbol') %}
+{% set kdl_footprint = url_for('kicad.download_file', lcsc_ref=c['lcsc_part_number'], file_type='footprint') if c['lcsc_part_number'] else url_for('kicad.download_component_file', component_id=c['id'], file_type='footprint') %}
+{% set kdl_model3d = url_for('kicad.download_file', lcsc_ref=c['lcsc_part_number'], file_type='model3d') if c['lcsc_part_number'] else url_for('kicad.download_component_file', component_id=c['id'], file_type='model3d') %}
+{% set kdl_zip = url_for('kicad.download_component_zip', lcsc_ref=c['lcsc_part_number']) if c['lcsc_part_number'] else url_for('kicad.download_component_zip_by_id', component_id=c['id']) %}
+
+<div class="fv">
+
+  {# ───────── Fil d'ariane + navigation dans la catégorie ───────── #}
+  <nav class="fv-crumb" aria-label="Fil d'ariane">
+    <a href="{{ url_for('stock.index') }}"><svg class="icon"><use href="#i-arrow-left"/></svg> Stock</a>
+    {% if c['category_path'] %}
+      {% for part in c['category_path'].split(' / ') %}
+        <span class="fv-crumb__sep" aria-hidden="true">›</span>
+        {% if loop.last %}<a href="{{ url_for('stock.index', cat=c['category_id']) }}">{{ part }}</a>{% else %}<span>{{ part }}</span>{% endif %}
+      {% endfor %}
+    {% endif %}
+    {% if nav and nav['total'] > 1 %}
+    <span class="fv-crumb__nav">
+      {% if nav['prev'] %}<a class="iconbtn" href="{{ url_for('stock.detail', component_id=nav['prev']) }}" aria-label="Composant précédent de la catégorie" data-fv-prev><svg class="icon fv-flip"><use href="#i-chevron-right"/></svg></a>{% else %}<span class="iconbtn is-off" aria-hidden="true"><svg class="icon fv-flip"><use href="#i-chevron-right"/></svg></span>{% endif %}
+      <span class="mono">{{ nav['pos'] }} / {{ nav['total'] }}</span>
+      {% if nav['next'] %}<a class="iconbtn" href="{{ url_for('stock.detail', component_id=nav['next']) }}" aria-label="Composant suivant de la catégorie" data-fv-next><svg class="icon"><use href="#i-chevron-right"/></svg></a>{% else %}<span class="iconbtn is-off" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"/></svg></span>{% endif %}
+    </span>
+    {% endif %}
+  </nav>
+
+  {# ───────── Identité ───────── #}
+  <section class="fv-card fv-id">
+    <div class="fv-id__img">
+      {% if c['image_path'] %}
+        <a href="/media/{{ c['image_path'].split('/')[-1] }}" target="_blank" rel="noopener" aria-label="Voir la photo en grand">
+          <img src="/media/{{ c['image_path'].split('/')[-1] }}" alt="" onerror="this.onerror=null;this.src='{{ cat_png }}';this.classList.add('is-cat')">
+        </a>
+      {% else %}
+        <img class="is-cat" src="{{ cat_png }}" alt="">
+      {% endif %}
+      <form method="post" action="{{ url_for('stock.set_image', component_id=c['id']) }}" enctype="multipart/form-data" data-autosubmit>
+        <label class="fv-id__upload" title="{{ "Remplacer l'image" if c['image_path'] else 'Importer une image' }}">
+          <svg class="icon"><use href="#i-image"/></svg>
+          <span class="fv-sr">{{ "Remplacer l'image" if c['image_path'] else 'Importer une image' }}</span>
+          <input type="file" name="image" accept="image/*" hidden>
+        </label>
+      </form>
+    </div>
+
+    <div class="fv-id__main">
+      <div class="fv-id__row">
+        <h1 class="fv-id__title {{ 'mono' if c['mpn'] or (c['lcsc_part_number'] and not c['description']) }}">{{ title }}</h1>
+        {% if pcb %}<span class="fv-pcb-tag">PCB nu</span>{% endif %}
+        <span class="fv-state fv-state--{{ state }}" data-fv-state><i></i><span data-fv-state-label>{{ state_label }}</span> · <span class="mono" data-fv-state-qty>{{ qty }}</span></span>
+      </div>
+      {% if pcb %}
+      <p class="fv-pcb-proj">{% if pcb.system %}<a href="{{ url_for('projects.detail', project_id=pcb.system['id']) }}">{{ pcb.system['name'] }}</a><span aria-hidden="true">›</span>{% endif %}
+        <a href="{{ url_for('projects.detail', project_id=pcb.project['id']) }}">{{ pcb.project['name'] }}</a>
+        {% if pcb.project['revision'] %}<span class="mono fv-muted">{{ pcb.project['revision'] }}</span>{% endif %}
+        <span class="fv-pcb-st" style="--st: {{ pcb_colors.get(pcb.project['status'], '#8a93a3') }}"><i></i>{{ pcb_status_names.get(pcb.project['status'], '') }}</span></p>
+      {% elif subtitle %}<p class="fv-id__sub">{{ subtitle }}</p>{% endif %}
+      {% if not pcb and c['description_long'] and c['description_long'] != subtitle and c['description_long'] != c['description'] %}<p class="fv-id__long">{{ c['description_long'] }}</p>{% endif %}
+      <div class="fv-chips" {% if pcb %}style="display:none"{% endif %}>
+        {% if c['package'] %}<span class="fv-chip mono">{{ c['package'] }}</span>{% endif %}
+        {% if c['manufacturer'] %}<span class="fv-chip">{{ c['manufacturer'] }}</span>{% endif %}
+        {% if c['category_path'] %}<a class="fv-chip" href="{{ url_for('stock.index', cat=c['category_id']) }}"><span class="fv-dot" style="background: {{ c | cat_color }}"></span>{{ c['category_path'].split(' / ')[-1] }}</a>{% endif %}
+        {% if c['lcsc_part_number'] %}<button type="button" class="fv-chip fv-chip--lcsc" data-copy="{{ c['lcsc_part_number'] }}" title="Copier la référence LCSC"><span class="mono">{{ c['lcsc_part_number'] }}</span><svg class="icon"><use href="#i-copy"/></svg></button>{% endif %}
+      </div>
+    </div>
+
+    <div class="fv-id__actions">
+      {% if c['datasheet_url'] %}<a class="btn btn--ghost" href="{{ c['datasheet_url'] }}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-file"/></svg> Datasheet</a>{% endif %}
+      <a class="btn btn--ghost" href="{{ url_for('labels.print_page', ids=c['id']) }}"><svg class="icon"><use href="#i-tag"/></svg> Imprimer l'étiquette</a>
+      {% if pcb %}
+      <a class="btn" href="{{ url_for('projects.detail', project_id=pcb.project['id']) }}"><svg class="icon"><use href="#i-board"/></svg> Ouvrir le projet</a>
+      {% else %}
+      <a class="btn" href="{{ url_for('stock.edit', component_id=c['id']) }}"><svg class="icon"><use href="#i-edit"/></svg> Modifier</a>
+      {% endif %}
+      <details class="fv-menu">
+        <summary class="iconbtn" aria-label="Plus d'actions"><svg class="icon"><use href="#i-more"/></svg></summary>
+        <div class="fv-menu__pop">
+          {% if pcb %}<a href="{{ url_for('stock.edit', component_id=c['id']) }}"><svg class="icon"><use href="#i-edit"/></svg> Modifier la fiche</a>
+          <form method="post" action="{{ url_for('stock.pcb_unlink', component_id=c['id']) }}" data-confirm="Détacher cette fiche de son projet ? Elle redevient un composant ordinaire (stock et case gardés).">
+            <button type="submit"><svg class="icon"><use href="#i-x"/></svg> Détacher du projet</button></form>{% endif %}
+          <a href="{{ url_for('labels.index') }}"><svg class="icon"><use href="#i-edit"/></svg> Modèles d'étiquettes</a>
+          {% if c['product_url'] %}<a href="{{ c['product_url'] }}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-external"/></svg> Page produit</a>{% endif %}
+          <form method="post" action="{{ url_for('stock.delete', component_id=c['id']) }}" data-confirm="Supprimer définitivement « {{ (c['description'] or c['lcsc_part_number'] or 'ce composant')|e }} » ?">
+            <button type="submit" class="is-danger"><svg class="icon"><use href="#i-trash"/></svg> Supprimer</button>
+          </form>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  {% if pcb_hint %}
+  <form class="fv-pcb-hint" method="post" action="{{ url_for('stock.pcb_link', component_id=c['id']) }}">
+    <svg class="icon"><use href="#i-board"/></svg>
+    <span><b>Cette fiche ressemble à un PCB nu</b>{% if pcb_hint.why %} ({{ pcb_hint.why }}){% endif %}. Rattache-la à son projet : elle passera en catégorie PCB, gardera son stock et sa case, et sera décomptée à chaque carte fabriquée.</span>
+    <select name="project_id" required>
+      <option value="">Choisir le projet…</option>
+      {% for p in pcb_hint.projects %}<option value="{{ p['id'] }}" {{ 'selected' if pcb_hint.project and pcb_hint.project['id'] == p['id'] }}>{{ p['name'] }}{{ ' · ' ~ p['revision'] if p['revision'] }}</option>{% endfor %}
+    </select>
+    <button class="btn btn--sm" type="submit">C'est son PCB</button>
+  </form>
+  {% endif %}
+
+  <div class="fv-body">
+
+    {# ═════════ Colonne principale ═════════ #}
+    <div class="fv-main">
+
+      {% if pcb %}{% include 'stock/_pcb_main.html' %}{% else %}
+      {# ───── Vue technique ───── #}
+      <section class="fv-card">
+        <div class="fv-card__head">
+          <h2>Vue technique</h2>
+          <span class="fv-kb {{ 'is-on' if kicad['symbol'] }}">{% if kicad['symbol'] %}<a href="{{ kdl_symbol }}" title="Télécharger le symbole">✓ Symbole</a>{% else %}Symbole{% endif %}</span>
+          <span class="fv-kb {{ 'is-on' if kicad['footprint'] }}">{% if kicad['footprint'] %}<a href="{{ kdl_footprint }}" title="Télécharger l'empreinte">✓ Empreinte</a>{% else %}Empreinte{% endif %}</span>
+          <span class="fv-kb {{ 'is-on' if kicad['model_3d'] }}">{% if kicad['model_3d'] %}<a href="{{ kdl_model3d }}" title="Télécharger le modèle 3D">✓ Modèle 3D</a>{% else %}Modèle 3D{% endif %}</span>
+          {% if sim %}<span class="fv-kb {{ 'is-on' if sim.on }}"><a href="{{ url_for('sim.index') }}?open={{ c['id'] }}" title="{{ sim.title }}">{{ sim.label }}</a></span>{% endif %}
+          {% if cad %}<span class="fv-card__hint">Cliquer pour agrandir</span>{% endif %}
+        </div>
+
+        {% if cad %}
+        <div class="fv-cad" data-cad>
+          {% if cad['pinout'] %}
+          <a class="fv-cad__pane" href="{{ url_for('kicad.cad_svg', component_id=c['id'], view='pinout') }}" target="_blank" rel="noopener" data-cad-open="pinout" aria-label="Agrandir le brochage">{{ cad['pinout']|safe }}<span class="fv-cad__lbl">Brochage · vue de dessus</span></a>
+          {% else %}
+          <div class="fv-cad__pane fv-cad__pane--empty"><span class="fv-cad__lbl">Brochage</span><p>Pas de symbole KiCad.</p></div>
+          {% endif %}
+          {% if cad['footprint'] %}
+          <a class="fv-cad__pane" href="{{ url_for('kicad.cad_svg', component_id=c['id'], view='footprint') }}" target="_blank" rel="noopener" data-cad-open="footprint" aria-label="Agrandir l'empreinte">{{ cad['footprint']|safe }}<span class="fv-cad__lbl">Empreinte · cuivre dessus</span></a>
+          {% else %}
+          <div class="fv-cad__pane fv-cad__pane--empty"><span class="fv-cad__lbl">Empreinte</span><p>Pas d'empreinte KiCad.</p></div>
+          {% endif %}
+        </div>
+        <div class="fv-cad__foot">
+          <span class="fv-lg"><i style="background:#e8776c"></i>Alim</span>
+          <span class="fv-lg"><i style="background:#7fa6e8"></i>Masse / V−</span>
+          <span class="fv-lg"><i style="background:#5fd3c6"></i>Sortie</span>
+          <span class="fv-lg"><i style="background:#e8eaef"></i>Entrée</span>
+          <span class="fv-lg"><i style="background:#a5a9f7"></i>E/S</span>
+          <span class="fv-cad__src mono" title="Fichier réellement lu pour l'aperçu">Lu depuis {{ cad['source'] }}{% if not cad['merged'] %} (copie du composant){% endif %}{% if cad['age'] %} · modifié {{ cad['age'] }}{% endif %}</span>
+        </div>
+
+        {# Modal d'agrandissement : réutilise les SVG ci-dessus (clonés par cad-modal.js) #}
+        <div class="cad-modal" data-cad-modal hidden role="dialog" aria-modal="true" aria-labelledby="cad-modal-title">
+          <div class="cad-modal__dialog">
+            <div class="cad-modal__bar">
+              <strong class="cad-modal__title" id="cad-modal-title">{{ title }}</strong>
+              <div class="cad-modal__tabs" role="tablist" aria-label="Vue">
+                <button type="button" role="tab" data-cad-tab="pinout" {{ 'disabled' if not cad['pinout'] }}>Brochage</button>
+                <button type="button" role="tab" data-cad-tab="footprint" {{ 'disabled' if not cad['footprint'] }}>Empreinte</button>
+              </div>
+              <div class="cad-modal__zoom" role="group" aria-label="Zoom">
+                <button type="button" data-cad-zoom="out" aria-label="Dézoomer">−</button>
+                <button type="button" data-cad-zoom="fit" aria-label="Ajuster à la fenêtre"><span data-cad-pct>100 %</span></button>
+                <button type="button" data-cad-zoom="in" aria-label="Zoomer">+</button>
+              </div>
+              <button class="iconbtn" type="button" data-cad-close aria-label="Fermer"><svg class="icon"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="cad-modal__canvas" data-cad-canvas></div>
+            <div class="cad-modal__foot">
+              <span class="cad-modal__legend" data-cad-legend>
+                <span class="dc-cad__lg"><i style="background:#e8776c"></i>Alim</span>
+                <span class="dc-cad__lg"><i style="background:#7fa6e8"></i>Masse</span>
+                <span class="dc-cad__lg"><i style="background:#5fd3c6"></i>Sortie</span>
+                <span class="dc-cad__lg"><i style="background:#e8eaef"></i>Entrée</span>
+                <span class="dc-cad__lg"><i style="background:#a5a9f7"></i>E/S</span>
+              </span>
+              {% if cad['fp_name'] %}<span class="cad-modal__fpn" data-cad-fpname>{{ cad['fp_name'] }}</span>{% endif %}
+              <span class="cad-modal__hint">Molette : zoom · Glisser : déplacer · Double-clic : ajuster · Échap : fermer</span>
+            </div>
+          </div>
+        </div>
+
+        {% elif c['lcsc_part_number'] %}
+        {# Pas de fichiers KiCad : aperçu EasyEDA (comme avant) #}
+        <div class="fv-cad" data-easyeda data-ref="{{ c['lcsc_part_number'] }}">
+          <div class="fv-cad__pane fv-cad__pane--light"><span class="fv-cad__lbl">Symbole · EasyEDA</span><div class="fv-cad__ee" data-easyeda-symbol><span class="cad-loading">…</span></div></div>
+          <div class="fv-cad__pane fv-cad__pane--light"><span class="fv-cad__lbl">Empreinte · EasyEDA</span><div class="fv-cad__ee" data-easyeda-footprint><span class="cad-loading">…</span></div></div>
+        </div>
+        <p class="fv-muted">Génère les fichiers KiCad pour obtenir le brochage annoté et l'empreinte cotée.</p>
+        {% else %}
+        <div class="fv-empty">Aucun fichier KiCad ni référence LCSC. Ajoute les fichiers ci-dessous pour voir le brochage et l'empreinte.</div>
+        {% endif %}
+
+        {# Bandeau KiCad (hooks kicad-fiche.js conservés) #}
+        <div class="fv-kicad" data-kicad-fiche data-ref="{{ c['lcsc_part_number'] }}" data-component-id="{{ c['id'] }}">
+          <span class="fv-lbl">Dans KiCad</span>
+          {% if cad and cad['sym_ref'] %}
+          <span class="fv-kref"><span class="mono">{{ cad['sym_ref'] }}</span><button class="iconbtn" type="button" data-copy="{{ cad['sym_ref'] }}" aria-label="Copier le nom du symbole"><svg class="icon"><use href="#i-copy"/></svg></button></span>
+          {% endif %}
+          {% if cad and cad['fp_ref'] %}
+          <span class="fv-kref"><span class="mono" title="{{ cad['fp_ref'] }}">{{ cad['fp_ref'] }}</span><button class="iconbtn" type="button" data-copy="{{ cad['fp_ref'] }}" aria-label="Copier le nom de l'empreinte"><svg class="icon"><use href="#i-copy"/></svg></button></span>
+          {% endif %}
+          {% if not (cad and (cad['sym_ref'] or cad['fp_ref'])) %}<span class="fv-muted">{{ 'Fichiers présents' if has_kicad else 'Pas encore de fichiers' }}</span>{% endif %}
+          <span class="fv-kicad__btns">
+            {% if c['lcsc_part_number'] and not (kicad['symbol'] and kicad['footprint']) %}
+            <button class="btn btn--ghost btn--sm" type="button" data-kc-gen-one><svg class="icon"><use href="#i-settings"/></svg> Générer KiCad</button>
+            {% endif %}
+            {% if has_kicad %}
+            <a class="btn btn--ghost btn--sm" href="{{ kdl_zip }}"><svg class="icon"><use href="#i-download"/></svg> ZIP KiCad</a>
+            {% endif %}
+            <button class="btn btn--ghost btn--sm" type="button" data-kc-upload-btn><svg class="icon"><use href="#i-upload"/></svg> Ajouter des fichiers</button>
+          </span>
+          <input type="file" data-kc-upload-input accept=".kicad_sym,.kicad_mod,.step,.stp,.wrl" hidden>
+          <div class="fv-muted fv-kicad__status" data-kc-status></div>
+        </div>
+      </section>
+
+      {# ───── Caractéristiques ───── #}
+      <section class="fv-card">
+        <div class="fv-card__head">
+          <h2>Caractéristiques</h2>
+          {% if attributes %}<span class="fv-count mono">{{ attributes|length }}</span>
+          <label class="fv-filter">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <span class="fv-sr">Filtrer les caractéristiques</span>
+            <input type="search" placeholder="Filtrer…" data-fv-attr-filter autocomplete="off">
+          </label>{% endif %}
+        </div>
+        {% if attributes %}
+        <div class="fv-kvs">
+          {% for k, v in attributes %}
+          <div class="fv-kv" data-fv-attr="{{ (k ~ ' ' ~ v)|lower }}"><span>{{ k }}</span><span class="mono">{{ v }}</span></div>
+          {% endfor %}
+        </div>
+        <p class="fv-muted" data-fv-attr-none hidden>Aucune caractéristique ne correspond.</p>
+        {% else %}
+        <p class="fv-muted">Aucune caractéristique technique. Lance l'enrichissement LCSC pour les récupérer.</p>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {# ───── Notes + historique ───── #}
+      <section class="fv-card fv-split">
+        <div class="fv-notes">
+          <div class="fv-card__head"><h2>Notes</h2><span class="fv-card__hint" data-fv-notes-status aria-live="polite"></span></div>
+          <label class="fv-sr" for="fv-notes">Notes du composant</label>
+          <textarea id="fv-notes" rows="7" placeholder="Remarques, substitutions, précautions de montage…" data-fv-notes data-url="{{ url_for('stock.save_notes', component_id=c['id']) }}">{{ c['notes'] or '' }}</textarea>
+        </div>
+        <div class="fv-hist">
+          <div class="fv-card__head"><h2>Historique</h2><span class="fv-card__hint">90 jours</span></div>
+          {% if spark %}
+          <svg class="fv-spark" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Évolution du stock sur 90 jours : de {{ spark['first'] }} à {{ spark['now'] }} pièces">
+            {% if spark['min_y'] is not none %}<line x1="0" x2="300" y1="{{ spark['min_y'] }}" y2="{{ spark['min_y'] }}" class="fv-spark__min"/>{% endif %}
+            <polyline points="{{ spark['points'] }}" class="fv-spark__line"/>
+          </svg>
+          {% endif %}
+          <ul class="fv-moves" data-fv-moves>
+            {% for m in movements[:6] %}
+            <li class="fv-move">
+              <span class="fv-move__q fv-move__q--{{ m['type'] }} mono">{{ '+%d' % m['quantity'] if m['type']=='in' else '−%d' % m['quantity'] }}</span>
+              <span class="fv-move__what">{{ m['note'] or ('Entrée' if m['type']=='in' else 'Sortie') }}</span>
+              <span class="fv-move__when">{{ m['created_at'][8:10] }}/{{ m['created_at'][5:7] }}/{{ m['created_at'][2:4] }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% if movements|length > 6 %}
+          <details class="fv-more">
+            <summary>{{ 'Afficher le mouvement suivant' if movements|length == 7 else 'Afficher les %d autres mouvements' % (movements|length - 6) }}</summary>
+            <ul class="fv-moves">
+              {% for m in movements[6:] %}
+              <li class="fv-move">
+                <span class="fv-move__q fv-move__q--{{ m['type'] }} mono">{{ '+%d' % m['quantity'] if m['type']=='in' else '−%d' % m['quantity'] }}</span>
+                <span class="fv-move__what">{{ m['note'] or ('Entrée' if m['type']=='in' else 'Sortie') }}</span>
+                <span class="fv-move__when">{{ m['created_at'][8:10] }}/{{ m['created_at'][5:7] }}/{{ m['created_at'][2:4] }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+          <p class="fv-muted" data-fv-moves-empty {{ 'hidden' if movements }}>Aucun mouvement enregistré.</p>
+        </div>
+      </section>
+    </div>
+
+    {# ═════════ Colonne latérale ═════════ #}
+    <aside class="fv-side">
+
+      {# ───── Stock ───── #}
+      <section class="fv-card fv-stock fv-stock--{{ state }}" data-fv-stock data-id="{{ c['id'] }}" data-min="{{ minq }}" data-reserved="{{ reserved }}" data-price="{{ c['unit_price'] if c['unit_price'] is not none else '' }}" data-url="{{ url_for('stock.set_qty', component_id=c['id']) }}">
+        <div class="fv-card__head"><h2>Stock</h2>{% if minq %}<span class="fv-card__hint mono">min {{ minq }}</span>{% endif %}</div>
+        <div class="fv-stock__big">
+          <label class="fv-sr" for="fv-qty">Quantité en stock</label>
+          <input id="fv-qty" class="fv-stock__qty mono" type="number" min="0" step="1" value="{{ qty }}" data-fv-qty>
+          <span class="fv-muted">{{ 'PCB nus' if pcb else 'pièces' }}</span>
+        </div>
+        {% set scale = minq * 3 if minq else 0 %}
+        <div class="fv-gauge" {% if minq %}style="--min: {{ (100 / 3)|round(1) }}%"{% endif %}>
+          <span class="fv-gauge__fill" data-fv-gauge style="width: {{ ([qty / scale * 100, 100]|min)|round(1) if scale else (100 if qty > 0 else 0) }}%"></span>
+          {% if minq %}<span class="fv-gauge__min" title="Seuil minimum"></span>{% endif %}
+        </div>
+        <div class="fv-tiles">
+          <div class="fv-tile"><span class="fv-lbl">Disponible</span><span class="mono" data-fv-avail>{{ [qty - reserved, 0]|max }}</span></div>
+          <div class="fv-tile"><span class="fv-lbl">Réservé</span><span class="mono {{ 'is-warn' if reserved }}">{{ reserved }}</span></div>
+        </div>
+        <div class="fv-quick" role="group" aria-label="Ajustement rapide">
+          <button type="button" class="fv-q fv-q--rem" data-fv-delta="-10">−10</button>
+          <button type="button" class="fv-q fv-q--rem" data-fv-delta="-1">−1</button>
+          <button type="button" class="fv-q fv-q--add" data-fv-delta="1">+1</button>
+          <button type="button" class="fv-q fv-q--add" data-fv-delta="10">+10</button>
+        </div>
+        <label class="fv-field">
+          <span>Motif du mouvement (facultatif)</span>
+          <input type="text" maxlength="200" placeholder="ex. proto, colis LCSC…" data-fv-note>
+        </label>
+        <p class="fv-stock__msg" data-fv-msg aria-live="polite"></p>
+        <div class="fv-kvs fv-kvs--tight">
+          <div class="fv-kv"><span>Prix unitaire</span><span class="mono">{{ c['unit_price'] | price }}</span></div>
+          {% if pw and pw.price %}
+          <div class="pw-line {{ 'is-up' if pw.var > 0.005 else 'is-down' if pw.var < -0.005 }}" data-pw-spark="{{ pw.spark|tojson|forceescape }}">
+            <span>Aujourd'hui</span><b class="mono">{{ pw.price_txt }}</b>
+            {% if pw.var|abs >= 0.005 %}<span class="pw-badge pw-badge--{{ 'up' if pw.var > 0 else 'down' }}">{{ '%+.0f'|format(pw.var * 100) }} % sur 30 j</span>{% endif %}
+            {% if pw.rare %}<span class="pw-badge pw-badge--warn">se raréfie chez LCSC</span>{% endif %}
+            {% if pw.eol %}<span class="pw-badge pw-badge--up">fin de vie</span>{% endif %}
+            <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <a href="{{ url_for('watch.index') }}">veille</a>
+          </div>
+          {% endif %}
+          {% if c['unit_price'] %}<div class="fv-kv"><span>Valeur du stock</span><span class="mono" data-fv-value>{{ (c['unit_price'] * qty) | eur }}</span></div>{% endif %}
+          {% if c['moq'] %}<div class="fv-kv"><span>MOQ fournisseur</span><span class="mono">{{ c['moq'] }}</span></div>{% endif %}
+        </div>
+      </section>
+
+      {# ───── Emplacement ───── #}
+      <section class="fv-card">
+        {% if loc_map %}
+        <div class="fv-card__head"><h2>Emplacement</h2><a class="fv-card__link" href="{{ url_for('rangement.index', storage=loc_map['storage_id'], tray=loc_map['tray_code']) }}">Ouvrir le tiroir</a></div>
+        <p class="fv-loc">
+          <svg class="icon"><use href="#i-pin"/></svg>
+          {{ loc_map['storage'] }} › <b>{{ loc_map['tray_name'] or ('Plateau ' ~ loc_map['tray_code']) }}</b> › case <span class="mono fv-loc__cell">{{ loc_map['label'] }}</span>
+        </p>
+        <div class="fv-tray" style="grid-template-columns: repeat({{ loc_map['cols'] }}, minmax(0, 1fr))" role="img" aria-label="Plateau {{ loc_map['tray_code'] }}, {{ loc_map['cols'] }} colonnes sur {{ loc_map['rows'] }} lignes, case {{ loc_map['label'] }} surlignée">
+          {% for s in loc_map['grid'] %}<span class="fv-tray__c fv-tray__c--{{ s }}"></span>{% endfor %}
+        </div>
+        {% if led_on %}<div class="led-locate"><button class="btn btn--ghost btn--sm" type="button" data-led-locate="{{ c['id'] }}">💡 Montrer</button><span data-led-msg hidden></span></div>{% endif %}
+        {% else %}
+        <div class="fv-card__head"><h2>Emplacement</h2></div>
+        <p class="fv-muted">Pas encore rangé.</p>
+        <a class="btn btn--ghost btn--sm" href="{{ url_for('rangement.index') }}"><svg class="icon"><use href="#i-grid"/></svg> Ranger dans un tiroir</a>
+        {% endif %}
+      </section>
+
+      {% if pcb %}
+      {# ───── Fabriquer (PCB nu) ───── #}
+      <section class="fv-card">
+        <div class="fv-card__head"><h2>Fabriquer</h2></div>
+        <p class="fv-pcb-build">Une carte = <b class="mono">1</b> PCB + la nomenclature du projet.<br>
+          {% if pcb.lines %}Avec ton stock : <b class="mono {{ 'is-ok' if pcb.buildable else '' }}">{{ pcb.buildable }}</b> carte{{ 's' if pcb.buildable > 1 }} possible{{ 's' if pcb.buildable > 1 }}{% if pcb.limit_txt %} (limité par {{ pcb.limit_txt }}){% endif %}.{% else %}Le projet n'a pas encore de nomenclature.{% endif %}</p>
+        <form method="post" action="{{ url_for('projects.build', project_id=pcb.project['id']) }}" class="fv-pcb-buildform" data-confirm="Fabriquer des cartes « {{ pcb.project['name']|e }} » ? Le stock des composants et des PCB nus sera décrémenté.">
+          <input class="fv-pcb-n mono" type="number" name="boards" min="1" value="1" aria-label="Nombre de cartes">
+          <button class="btn btn--block" type="submit" {{ 'disabled' if not pcb.buildable }}>Fabriquer…</button>
+        </form>
+      </section>
+      {% else %}
+      {# ───── Projets ───── #}
+      <section class="fv-card">
+        <div class="fv-card__head"><h2>Utilisé dans</h2><span class="fv-card__hint">{{ projects|length }} projet{{ 's' if projects|length > 1 }}</span></div>
+        {% for p in projects %}
+        <a class="fv-row" href="{{ url_for('projects.detail', project_id=p['id']) }}">
+          <span class="fv-row__main"><span>{{ p['name'] }}{% if p['revision'] %} <span class="fv-muted">{{ p['revision'] }}</span>{% endif %}</span>{% if p['refs'] %}<span class="mono fv-row__sub">{{ p['refs'] }}</span>{% endif %}</span>
+          <span class="mono fv-row__end {{ 'is-warn' if p['reserve'] }}">×{{ (p['per_board'] or 0) * (p['boards'] or 1) }}{% if p['reserve'] %} · réservé{% endif %}</span>
+        </a>
+        {% else %}
+        <p class="fv-muted">Utilisé dans aucun projet.</p>
+        {% endfor %}
+      </section>
+
+      {# ───── Fournisseurs ───── #}
+      <section class="fv-card">
+        <div class="fv-card__head"><h2>Fournisseurs</h2></div>
+        {% for link in sup_links %}{% set ref, url, name = link.ref, link.url, link.sup.name %}
+        <div class="fv-sup">
+          <span class="fv-dot" style="background: {{ link.sup.color }}"></span>
+          <span class="fv-sup__name">{{ name }}</span>
+          {% if ref %}
+          <span class="fv-sup__ref mono">{{ ref }}</span>
+          <button class="iconbtn" type="button" data-copy="{{ ref }}" aria-label="Copier la référence {{ name }}"><svg class="icon"><use href="#i-copy"/></svg></button>
+          <a class="iconbtn" href="{{ url }}" target="_blank" rel="noopener" aria-label="Ouvrir chez {{ name }}"><svg class="icon"><use href="#i-external"/></svg></a>
+          {% else %}
+          <a class="fv-sup__add" href="{{ url_for('stock.edit', component_id=c['id']) }}">+ ajouter une référence</a>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </section>
+
+      {# ───── Même boîtier en stock ───── #}
+      {% if equivalents %}
+      <section class="fv-card">
+        <div class="fv-card__head"><h2>Même boîtier en stock</h2><span class="fv-card__hint">même catégorie</span></div>
+        {% for e in equivalents %}
+        {% set es = 'out' if e['quantity'] <= 0 else ('low' if e['min_stock'] and e['quantity'] <= e['min_stock'] else 'ok') %}
+        <a class="fv-row" href="{{ url_for('stock.detail', component_id=e['id']) }}">
+          <span class="fv-row__main"><span class="{{ 'mono' if e['mpn'] }}">{{ e['mpn'] or e['description'] or e['lcsc_part_number'] }}</span>{% if e['mpn'] and e['description'] %}<span class="fv-row__sub">{{ e['description'] }}</span>{% endif %}</span>
+          <span class="fv-row__end"><span class="mono fv-q-{{ es }}">{{ e['quantity'] }}</span>{% if e['loc'] %}<span class="mono fv-row__loc">{{ e['loc']['label'] }}</span>{% endif %}</span>
+        </a>
+        {% endfor %}
+      </section>
+      {% endif %}
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

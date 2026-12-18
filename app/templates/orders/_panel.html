@@ -1,0 +1,98 @@
+{# Détail d'une commande, à droite de la liste. Chargé par orders.js (fragment). #}
+{% set o = v.o %}
+<div class="orl-pan" data-orl-pan="{{ v.id }}">
+  <div class="orl-pan__head">
+    <span class="orl-vend orl-vend--big" style="--vc: {{ v.vendor.color }}"><b>{{ v.vendor.short }}</b>{% if v.vendor.logo %}<img src="{{ v.vendor.logo }}" alt="" onerror="this.remove()">{% endif %}</span>
+    <span class="orl-pan__title">
+      <b>{{ v.vendor.name }}{% if v.project %} · <a href="{{ url_for('projects.detail', project_id=v.project_id) }}">{{ v.project }}</a>{% endif %}</b>
+      <span class="mono">{{ v.num or 'sans n°' }} · commandé le {{ v.date }}</span>
+    </span>
+    <a class="iconbtn" href="{{ url_for('orders.edit', order_id=v.id) }}" title="Modifier" aria-label="Modifier"><svg class="icon"><use href="#i-edit"/></svg></a>
+  </div>
+
+  <div class="orl-pan__sec">
+    <span class="orl-pan__row">
+      <span class="orl-lbl">Suivi</span>
+      {% if o['tracking_number'] %}<span class="mono orl-muted">{{ v.carrier }}{{ ' · ' if v.carrier }}{{ o['tracking_number'] }}</span>{% endif %}
+      <span class="orl-pan__links">
+        {% if tracking_on and o['tracking_number'] and not o['received'] %}<button type="button" class="orl-link" data-orl-refresh="{{ v.id }}" title="Actualiser"><svg class="icon"><use href="#i-refresh"/></svg></button>{% endif %}
+        {% if v.track_url %}<a href="{{ v.track_url }}" target="_blank" rel="noopener">17track ↗</a>{% endif %}
+        {% if o['url'] %}<a href="{{ o['url'] }}" target="_blank" rel="noopener">Chez le vendeur ↗</a>{% endif %}
+      </span>
+    </span>
+    <ol class="orl-events is-{{ v.tone }}">
+      {% for e in events %}<li><span>{{ e.text }}</span><span class="orl-muted">{{ e.when }}</span></li>{% endfor %}
+    </ol>
+    {% if o['track_error'] and not o['received'] %}<span class="orl-warn">{{ o['track_error'] }}</span>{% endif %}
+  </div>
+
+  {% set pending = lines | rejectattr('received') | list %}
+  {% if pending %}
+  <form class="orl-recv" method="post" action="{{ url_for('orders.receive', order_id=v.id) }}" data-orl-recv>
+    <div class="orl-pan__sec">
+      <span class="orl-pan__row"><span class="orl-lbl">{{ 'Ce qui est arrivé' if v.stage == 'delivered' else 'Contenu' }}</span>
+        <span class="orl-muted orl-pan__links">{{ 'Décoche ce qui manque dans le colis' if v.stage == 'delivered' else (lines|length ~ ' ligne' ~ ('s' if lines|length > 1 else '') ~ ' · ' ~ v.total) }}</span></span>
+      {% for l in lines %}
+      <div class="orl-line k-{{ l.kind }} {{ 'is-received' if l.received }}">
+        {% if l.received %}<span class="orl-line__ck is-done" title="Déjà réceptionnée">✓</span>
+        {% else %}<input type="checkbox" class="orl-check" name="arrived" value="{{ l.id }}" checked data-orl-arrived aria-label="Arrivée : {{ l.name }}">{% endif %}
+        <span class="orl-line__main">
+          {% if l.href %}<a href="{{ l.href }}">{{ l.name }}</a>{% else %}<span>{{ l.name }}</span>{% endif %}
+          <span class="orl-line__sub">{% if l.part %}<span class="mono">{{ l.part }}</span>{% endif %}<span class="orl-tag k-{{ l.kind }}">{{ l.tag }}</span>
+            {% if not l.received and not l.it['component_id'] %}
+            <label class="orl-line__opt"><input type="checkbox" name="stock" value="{{ l.id }}" {{ 'checked' if l.stock_default or l.pcb_guess }}> {{ 'mettre au stock' if v.project_id else 'créer la fiche' }}</label>
+            {% if v.project_id %}<label class="orl-line__opt orl-line__opt--pcb"><input type="checkbox" name="pcb" value="{{ l.id }}" {{ 'checked' if l.pcb_guess }}> c'est le PCB de {{ v.project }}</label>{% endif %}
+            {% elif not l.received %}<input type="hidden" name="stock" value="{{ l.id }}">{% endif %}
+          </span>
+        </span>
+        <span class="orl-line__qty"><b class="mono">×{{ l.qty }}</b>{% if l.price %}<span class="mono orl-muted">{{ l.price }}</span>{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="orl-recv__foot">
+      <label><input type="checkbox" name="labels" value="1" checked> Imprimer les étiquettes des nouvelles fiches</label>
+      <label><input type="checkbox" name="place" value="1"> Ouvrir ensuite le rangement</label>
+      <button type="submit" class="btn {{ '' if v.stage == 'delivered' else 'btn--ghost' }}" data-orl-recv-btn>Réceptionner</button>
+      <span class="orl-muted orl-recv__hint" data-orl-recv-hint></span>
+    </div>
+  </form>
+  {% else %}
+  <div class="orl-pan__sec">
+    <span class="orl-pan__row"><span class="orl-lbl">Contenu</span><span class="orl-muted orl-pan__links">{{ lines|length }} ligne{{ 's' if lines|length > 1 }} · {{ v.total }}</span></span>
+    {% for l in lines %}
+    <div class="orl-line k-{{ l.kind }} is-received">
+      <span class="orl-line__ck is-done">✓</span>
+      <span class="orl-line__main">{% if l.href %}<a href="{{ l.href }}">{{ l.name }}</a>{% else %}<span>{{ l.name }}</span>{% endif %}
+        <span class="orl-line__sub">{% if l.part %}<span class="mono">{{ l.part }}</span>{% endif %}<span class="orl-tag k-{{ l.kind }}">{{ l.tag }}</span></span></span>
+      <span class="orl-line__qty"><b class="mono">×{{ l.qty }}</b>{% if l.price %}<span class="mono orl-muted">{{ l.price }}</span>{% endif %}</span>
+    </div>
+    {% else %}
+    <p class="orl-muted">Aucune ligne. <a href="{{ url_for('orders.edit', order_id=v.id) }}">Ajouter des lignes</a></p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if v.project_id and not o['received'] and not lines|selectattr('part', 'equalto', 'PCB')|list %}
+  <form class="orl-pan__sec orl-pcb" method="post" action="{{ url_for('orders.add_pcb', order_id=v.id) }}">
+    <span class="orl-pan__row"><span class="orl-lbl">PCB nus</span>
+      <span class="orl-muted orl-pan__links">Ajoute les PCB de {{ v.project }} : à la réception ils entrent au stock et tu pourras leur donner une case.</span></span>
+    <span class="orl-pan__row"><input class="orl-pcb__qty" type="number" name="qty" min="1" value="5" aria-label="Nombre de PCB">
+      <button class="btn btn--ghost btn--sm" type="submit">Ajouter la ligne PCB</button></span>
+  </form>
+  {% endif %}
+
+  <div class="orl-pan__foot">
+    {% if o['received'] %}
+    <form method="post" action="{{ url_for('orders.unreceive', order_id=v.id) }}" data-confirm="Annuler la réception ? Les quantités ajoutées seront retirées du stock (les fiches créées restent).">
+      <button type="submit" class="btn btn--ghost btn--sm">Annuler la réception</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('orders.archive', order_id=v.id) }}">
+      <button type="submit" class="btn btn--ghost btn--sm">{{ 'Désarchiver' if o['archived'] else 'Archiver' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('orders.delete', order_id=v.id) }}" data-confirm="Supprimer cette commande ? Le stock n'est pas modifié.">
+      <button type="submit" class="btn btn--ghost btn--sm orl-danger">Supprimer</button>
+    </form>
+    <span class="orl-pan__total">Total <b class="mono">{{ v.total }}</b>{% if o['shipping'] %} <span class="orl-muted">dont port {{ '%.2f'|format(o['shipping'])|replace('.', ',') }} €</span>{% endif %}</span>
+  </div>
+</div>

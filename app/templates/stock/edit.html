@@ -1,0 +1,305 @@
+{% extends 'base.html' %}
+{% from 'partials/_catnode.html' import catnode %}
+{% block title %}Modifier · {{ c['mpn'] or c['description'] or c['lcsc_part_number'] }} · {{ app_name }}{% endblock %}
+
+{#
+  Page d'édition d'un composant.
+  - v      : valeurs affichées (base, ou saisie réaffichée après une erreur)
+  - orig   : valeurs en base (en texte), pour le suivi des modifications (data-orig)
+  - errors : {champ: message}
+  Le comportement (suivi, aperçu, fournisseurs, caractéristiques, photo) est
+  dans static/js/modules/component-edit.js.
+#}
+{# Libellé + badge « modifié » + bouton Rétablir, communs à tous les champs suivis #}
+{% macro field_head(name, label) %}
+  <div class="ce-field__head">
+    <label for="ce-{{ name }}">{{ label }}</label>
+    <span class="ce-tag ce-tag--chg" data-chg-tag hidden>modifié</span>
+    <button type="button" class="ce-undo" data-undo hidden>↺ Rétablir</button>
+  </div>
+{% endmacro %}
+
+{% macro field(name, label, type='text', mono=False, hint='', span=False, extra='') %}
+  <div class="ce-field{{ ' ce-field--span' if span }}{{ ' has-error' if errors.get(name) }}" data-field>
+    {{ field_head(name, label) }}
+    <input id="ce-{{ name }}" name="{{ name }}" type="{{ type }}" class="ce-in{{ ' mono' if mono }}"
+           value="{{ v.get(name, '') }}" data-orig="{{ orig.get(name, '') }}" data-track="{{ label }}"
+           {% if errors.get(name) %}aria-invalid="true" aria-describedby="ce-{{ name }}-err"{% endif %} {{ extra|safe }}>
+    {% if errors.get(name) %}<p class="ce-err" id="ce-{{ name }}-err">{{ errors[name] }}</p>{% endif %}
+    {% if hint %}<p class="ce-hint">{{ hint|safe }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+
+{% block content %}
+{% set cat_png = url_for('static', filename='img/categories/' ~ (c | cat_icon) ~ '.png') %}
+{% set img_url = '/media/' ~ c['image_path'].split('/')[-1] if c['image_path'] else '' %}
+
+<div class="ce" data-ce
+     data-supplier-url="{{ url_for('stock.supplier_check', component_id=c['id'], source='__SRC__') }}"
+     data-detail-url="{{ url_for('stock.detail', component_id=c['id']) }}"
+     data-has-symbol="{{ 1 if kicad['symbol'] else 0 }}" data-has-footprint="{{ 1 if kicad['footprint'] else 0 }}"
+     data-has-model="{{ 1 if kicad['model_3d'] else 0 }}">
+
+  {# ───────── Barre d'action collante ───────── #}
+  <div class="ce-bar">
+    <a class="iconbtn" href="{{ url_for('stock.detail', component_id=c['id']) }}" aria-label="Retour à la fiche"><svg class="icon"><use href="#i-arrow-left"/></svg></a>
+    <div class="ce-bar__title">
+      <span class="ce-lbl">Modifier</span>
+      <span class="ce-bar__name {{ 'mono' if c['mpn'] }}">{{ c['mpn'] or c['description'] or c['lcsc_part_number'] }}</span>
+    </div>
+    <span class="ce-tag ce-tag--chg ce-bar__dirty" data-dirty hidden><span data-dirty-count>0</span></span>
+    <span class="ce-bar__end">
+      <span class="ce-keys"><kbd>Échap</kbd> annuler · <kbd>Ctrl S</kbd> enregistrer</span>
+      <a class="btn btn--ghost" href="{{ url_for('stock.detail', component_id=c['id']) }}" data-cancel>Annuler</a>
+      <button class="btn" type="submit" form="ce-form"><svg class="icon"><use href="#i-check"/></svg> Enregistrer</button>
+    </span>
+  </div>
+
+  <div class="ce-layout">
+
+    {# ───────── Sommaire + complétude ───────── #}
+    <aside class="ce-aside">
+      <nav class="ce-toc" aria-label="Sections">
+        {% for id, name in [('identite', 'Identité'), ('refs', 'Références'), ('stock', 'Stock & prix'), ('categorie', 'Catégorie'), ('carac', 'Caractéristiques'), ('docs', 'Documents'), ('photo', 'Photo'), ('notes', 'Notes')] %}
+        <a href="#sec-{{ id }}" data-toc="{{ id }}"><span class="ce-toc__dot" data-toc-dot></span>{{ name }}<span class="ce-toc__n mono" data-toc-n></span></a>
+        {% endfor %}
+      </nav>
+      <div class="ce-card ce-complete">
+        <div class="ce-complete__head"><span class="ce-lbl">Fiche complète</span><span class="mono" data-complete-pct></span></div>
+        <span class="ce-meter"><span data-complete-bar></span></span>
+        <p class="ce-hint" data-complete-missing></p>
+      </div>
+    </aside>
+
+    {# ───────── Formulaire ───────── #}
+    <form id="ce-form" class="ce-main" method="post" enctype="multipart/form-data" novalidate>
+
+      <section class="ce-card ce-sec" id="sec-identite" data-sec="identite">
+        <div class="ce-sec__head"><h2>Identité</h2><p>Ce qui permet de reconnaître le composant dans la liste, sur l'étiquette et dans KiCad.</p></div>
+        <div class="ce-grid">
+          {{ field('mpn', 'Réf. fabricant (MPN)', mono=True) }}
+          {{ field('manufacturer', 'Fabricant') }}
+          {{ field('description', 'Description courte', span=True,
+                   hint='Affichée dans la liste du stock et sur l\'étiquette. <span class="ce-count mono" data-count="' ~ max_description ~ '"></span>',
+                   extra='maxlength="' ~ max_description ~ '"') }}
+          <div class="ce-field ce-field--span" data-field>
+            {{ field_head('description_long', 'Description longue') }}
+            <textarea id="ce-description_long" name="description_long" rows="2" class="ce-in" data-orig="{{ orig.get('description_long', '') }}" data-track="Description longue">{{ v.get('description_long', '') }}</textarea>
+          </div>
+          <div class="ce-field ce-field--span" data-field>
+            {{ field_head('package', 'Boîtier') }}
+            <div class="ce-inline">
+              <input id="ce-package" name="package" type="text" class="ce-in mono ce-in--short" value="{{ v.get('package', '') }}" data-orig="{{ orig.get('package', '') }}" data-track="Boîtier">
+              {% if packages %}<span class="ce-hint">Déjà utilisés :</span>
+              {% for p in packages %}<button type="button" class="ce-chip" data-fill="package" data-value="{{ p }}">{{ p }}</button>{% endfor %}{% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ce-card ce-sec" id="sec-refs" data-sec="refs">
+        <div class="ce-sec__head"><h2>Références fournisseurs</h2><p>« Vérifier » interroge le fournisseur et propose de compléter la fiche. Rien n'est remplacé sans ton accord.</p></div>
+        {% for sup in suppliers %}{% set src, name, color, fieldname = sup.key, sup.name, sup.color, sup.field %}
+        <div class="ce-sup" data-sup="{{ src }}">
+          <span class="ce-sup__name"><i style="background: {{ color }}"></i>{{ name }}</span>
+          <div class="ce-field{{ ' has-error' if errors.get(fieldname) }}" data-field>
+            {{ field_head(fieldname, 'Réf. ' ~ name) }}
+            <div class="ce-inline ce-inline--nowrap">
+              <input id="ce-{{ fieldname }}" name="{{ fieldname }}" type="text" class="ce-in mono" value="{{ v.get(fieldname, '') }}"
+                     data-orig="{{ orig.get(fieldname, '') }}" data-track="Réf. {{ name }}" data-sup-input placeholder="vide"
+                     {% if errors.get(fieldname) %}aria-invalid="true" aria-describedby="ce-{{ fieldname }}-err"{% endif %}>
+              <button type="button" class="btn btn--ghost btn--sm" data-sup-check>Vérifier</button>
+            </div>
+            <p class="ce-sup__status" data-sup-status aria-live="polite"></p>
+            {% if errors.get(fieldname) %}<p class="ce-err" id="ce-{{ fieldname }}-err">{{ errors[fieldname] }}</p>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+
+        <div class="ce-suggest" data-suggest hidden>
+          <div class="ce-suggest__head"><svg class="icon"><use href="#i-refresh"/></svg><b data-suggest-title></b><span class="ce-hint">Coche ce que tu veux reprendre.</span></div>
+          <div class="ce-suggest__row ce-suggest__row--head ce-lbl"><span></span><span>Champ</span><span>Actuel</span><span>Proposé</span></div>
+          <div data-suggest-list></div>
+          <div class="ce-suggest__actions">
+            <button type="button" class="btn btn--ghost btn--sm" data-suggest-dismiss>Ignorer</button>
+            <button type="button" class="btn btn--sm ce-btn-accent" data-suggest-apply>Appliquer la sélection</button>
+          </div>
+        </div>
+        <template data-suggest-row>
+          <label class="ce-suggest__row"><input type="checkbox"><span data-k></span><span class="ce-suggest__old" data-old></span><span class="ce-suggest__new mono" data-new></span></label>
+        </template>
+      </section>
+
+      <section class="ce-card ce-sec" id="sec-stock" data-sec="stock">
+        <div class="ce-sec__head"><h2>Stock &amp; prix</h2></div>
+        <div class="ce-grid ce-grid--4">
+          {{ field('quantity', 'Quantité', type='number', mono=True, hint='<span data-qty-hint></span>', extra='min="0" step="1" inputmode="numeric"') }}
+          {{ field('min_stock', 'Stock minimum', type='number', mono=True, hint='<span data-min-hint></span>', extra='min="0" step="1" inputmode="numeric"') }}
+          {{ field('unit_price', 'Prix unitaire (€)', mono=True, hint='<span data-value-hint></span>', extra='inputmode="decimal" placeholder="0,0000"') }}
+          {{ field('moq', 'MOQ fournisseur', type='number', mono=True, hint='Quantité minimum de commande.', extra='min="1" step="1" inputmode="numeric"') }}
+        </div>
+      </section>
+
+      <section class="ce-card ce-sec" id="sec-categorie" data-sec="categorie">
+        <div class="ce-sec__head"><h2>Catégorie</h2></div>
+        <div class="ce-field" data-field>
+          <div class="ce-field__head">
+            <span class="ce-field__label" id="ce-cat-label">Catégorie</span>
+            <span class="ce-tag ce-tag--chg" data-chg-tag hidden>modifié</span>
+            <button type="button" class="ce-undo" data-undo hidden>↺ Rétablir</button>
+          </div>
+          <div class="treesel" data-treesel data-empty-label="Aucune catégorie">
+            <button type="button" class="treesel__trigger" data-treesel-trigger aria-labelledby="ce-cat-label">
+              <span class="treesel__label" data-treesel-label>{{ v.get('category_path') or 'Aucune catégorie' }}</span>
+              <span class="treesel__chev"></span>
+            </button>
+            <input type="hidden" name="category_id" data-treesel-input value="{{ v.get('category_id', '') }}"
+                   data-orig="{{ orig.get('category_id', '') }}" data-orig-label="{{ orig.get('category_path') or 'Aucune catégorie' }}" data-track="Catégorie">
+            <div class="treesel__panel" data-treesel-panel hidden>
+              <input type="text" class="treesel__search" data-treesel-search placeholder="Filtrer les catégories…" autocomplete="off" aria-label="Filtrer les catégories">
+              <div class="treesel__scroll" data-treesel-tree>
+                <button type="button" class="treesel__opt treesel__opt--auto {{ 'is-active' if not v.get('category_id') }}" data-treesel-opt data-id="" data-path="">Aucune catégorie</button>
+                {% for node in cat_tree %}{{ catnode(node, v.get('category_id')|int if v.get('category_id') else None) }}{% endfor %}
+              </div>
+            </div>
+          </div>
+          {% if frequent_cats %}
+          <div class="ce-inline">
+            <span class="ce-hint">Fréquentes :</span>
+            {% for cat in frequent_cats %}<button type="button" class="ce-chip" data-cat-id="{{ cat['id'] }}" data-cat-path="{{ cat['full_path'] }}">{{ cat['name'] }}</button>{% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="ce-card ce-sec" id="sec-carac" data-sec="carac">
+        <div class="ce-sec__head">
+          <h2>Caractéristiques</h2>
+          <span class="ce-tag ce-tag--chg" data-attrs-tag hidden>modifié</span>
+          <button type="button" class="ce-undo" data-attrs-undo hidden>↺ Rétablir</button>
+          <button type="button" class="btn btn--ghost btn--sm ce-sec__action" data-attrs-reload {{ 'disabled' if not v.get('lcsc_part_number') }}>Recharger depuis LCSC</button>
+          <p>Glisser <span aria-hidden="true">⋮⋮</span> pour réordonner. Les lignes vides sont ignorées.</p>
+        </div>
+        <input type="hidden" name="attributes_sent" value="1">
+        <div class="ce-attrs" data-attrs data-orig='{{ orig_attrs|tojson }}'>
+          <div class="ce-attr ce-attr--head ce-lbl" aria-hidden="true"><span></span><span>Paramètre</span><span>Valeur</span><span></span></div>
+          {% for k, val in attrs %}
+          <div class="ce-attr" data-attr draggable="true">
+            <span class="ce-attr__grip" aria-hidden="true">⋮⋮</span>
+            <input class="ce-in" name="attr_key" value="{{ k }}" aria-label="Paramètre">
+            <input class="ce-in mono" name="attr_value" value="{{ val }}" aria-label="Valeur de {{ k }}">
+            <button type="button" class="iconbtn" data-attr-remove aria-label="Supprimer la ligne {{ k }}"><svg class="icon"><use href="#i-x"/></svg></button>
+          </div>
+          {% endfor %}
+        </div>
+        {% if errors.get('attributes') %}<p class="ce-err">{{ errors['attributes'] }}</p>{% endif %}
+        <button type="button" class="btn btn--ghost btn--sm ce-add" data-attr-add>+ Ajouter une caractéristique</button>
+        <template data-attr-template>
+          <div class="ce-attr" data-attr draggable="true">
+            <span class="ce-attr__grip" aria-hidden="true">⋮⋮</span>
+            <input class="ce-in" name="attr_key" aria-label="Paramètre">
+            <input class="ce-in mono" name="attr_value" aria-label="Valeur">
+            <button type="button" class="iconbtn" data-attr-remove aria-label="Supprimer la ligne"><svg class="icon"><use href="#i-x"/></svg></button>
+          </div>
+        </template>
+      </section>
+
+      <section class="ce-card ce-sec" id="sec-docs" data-sec="docs">
+        <div class="ce-sec__head"><h2>Documents</h2></div>
+        <div class="ce-grid">
+          {% for name, label in [('datasheet_url', 'Datasheet (URL)'), ('product_url', 'Page produit (URL)')] %}
+          <div class="ce-field{{ ' has-error' if errors.get(name) }}" data-field>
+            {{ field_head(name, label) }}
+            <div class="ce-inline ce-inline--nowrap">
+              <input id="ce-{{ name }}" name="{{ name }}" type="url" class="ce-in mono ce-in--small" value="{{ v.get(name, '') }}"
+                     data-orig="{{ orig.get(name, '') }}" data-track="{{ label }}" placeholder="https://…"
+                     {% if errors.get(name) %}aria-invalid="true" aria-describedby="ce-{{ name }}-err"{% endif %}>
+              <a class="iconbtn ce-open" href="{{ v.get(name) or '#' }}" target="_blank" rel="noopener" data-url-open aria-label="Ouvrir {{ label }}" {{ 'hidden' if not v.get(name) }}><svg class="icon"><use href="#i-external"/></svg></a>
+            </div>
+            {% if errors.get(name) %}<p class="ce-err" id="ce-{{ name }}-err">{{ errors[name] }}</p>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="ce-card ce-sec" id="sec-photo" data-sec="photo">
+        <div class="ce-sec__head">
+          <h2>Photo</h2>
+          <span class="ce-tag ce-tag--chg" data-photo-tag hidden>modifiée</span>
+          <button type="button" class="ce-undo" data-photo-undo hidden>↺ Rétablir</button>
+        </div>
+        <div class="ce-photo">
+          <div class="ce-photo__img" data-photo-box data-orig-src="{{ img_url }}" data-fallback="{{ cat_png }}">
+            <img src="{{ img_url or cat_png }}" alt="" class="{{ '' if img_url else 'is-cat' }}" data-photo-img
+                 onerror="this.onerror=null;this.src='{{ cat_png }}';this.classList.add('is-cat')">
+          </div>
+          <label class="ce-drop" data-photo-drop>
+            <svg class="icon"><use href="#i-upload"/></svg>
+            <span>Glisser une image, coller (<kbd>Ctrl V</kbd>) ou <u>choisir un fichier</u></span>
+            <span class="ce-hint">JPG, PNG, GIF ou WebP</span>
+            <input type="file" name="image" accept="image/*" class="ce-sr" data-photo-input>
+          </label>
+          <div class="ce-photo__btns">
+            <button type="button" class="btn btn--ghost btn--sm" data-photo-supplier {{ 'disabled' if not v.get('lcsc_part_number') }}>Utiliser la photo LCSC</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-photo-clear {{ 'disabled' if not img_url }}>Retirer la photo</button>
+          </div>
+        </div>
+        <input type="hidden" name="image_url" value="" data-photo-url>
+        <input type="hidden" name="remove_image" value="" data-photo-remove>
+        <p class="ce-hint" data-photo-status aria-live="polite"></p>
+      </section>
+
+      <section class="ce-card ce-sec" id="sec-notes" data-sec="notes">
+        <div class="ce-sec__head"><h2>Notes</h2></div>
+        <div class="ce-field" data-field>
+          {{ field_head('notes', 'Notes') }}
+          <textarea id="ce-notes" name="notes" rows="5" class="ce-in" data-orig="{{ orig.get('notes', '') }}" data-track="Notes"
+                    placeholder="Remarques, substitutions, précautions de montage…">{{ v.get('notes', '') }}</textarea>
+        </div>
+      </section>
+    </form>
+
+    {# ───────── Aperçu + récapitulatif ───────── #}
+    <aside class="ce-aside ce-aside--right">
+      <div class="ce-card ce-preview">
+        <div class="ce-preview__head"><span class="ce-lbl">Aperçu en direct</span><span class="ce-hint">suit la saisie</span></div>
+        <span class="ce-hint">Ligne du stock</span>
+        <div class="ce-pv-row">
+          <span class="ce-pv-row__bar" style="background: {{ c | cat_color }}"></span>
+          <span class="ce-pv-row__main"><span data-pv="desc"></span><span class="mono ce-pv-row__meta" data-pv="meta"></span></span>
+          <span class="mono ce-pv-row__qty" data-pv="qty"></span>
+        </div>
+        <span class="ce-hint">Étiquette (aperçu simplifié)</span>
+        <div class="ce-pv-label" role="img" aria-label="Aperçu simplifié de l'étiquette">
+          <svg class="icon ce-pv-label__qr" aria-hidden="true"><use href="#i-qr"/></svg>
+          <span class="ce-pv-label__txt">
+            <b class="mono" data-pv="title"></b>
+            <span data-pv="desc2"></span>
+            <span class="mono ce-pv-label__meta" data-pv="meta2"></span>
+          </span>
+        </div>
+      </div>
+      <div class="ce-card ce-changes">
+        <span class="ce-lbl">Modifications</span>
+        <ul class="ce-changes__list" data-changes></ul>
+        <p class="ce-hint" data-changes-empty>Aucune modification pour l'instant.</p>
+      </div>
+    </aside>
+  </div>
+
+  {# ───────── Autres actions (formulaires séparés : pas de formulaires imbriqués) ───────── #}
+  <section class="ce-card ce-sec ce-danger">
+    <div class="ce-sec__head"><h2>Autres actions</h2></div>
+    <div class="ce-inline">
+      <form method="post" action="{{ url_for('stock.duplicate', component_id=c['id']) }}" data-confirm="Créer une copie de ce composant ? Les modifications non enregistrées de cette page seront perdues.">
+        <button class="btn btn--ghost" type="submit" data-leave><svg class="icon"><use href="#i-copy"/></svg> Dupliquer en nouveau composant</button>
+      </form>
+      <span class="ce-hint ce-grow">Pratique pour une variante : autre valeur, autre boîtier.</span>
+      <form method="post" action="{{ url_for('stock.delete', component_id=c['id']) }}" data-confirm="Supprimer définitivement « {{ (c['description'] or c['lcsc_part_number'] or 'ce composant')|e }} » ?">
+        <button class="btn btn--danger" type="submit" data-leave><svg class="icon"><use href="#i-trash"/></svg> Supprimer le composant</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

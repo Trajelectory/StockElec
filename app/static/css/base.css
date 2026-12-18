@@ -1,0 +1,39 @@
+/* Reset léger + défauts d'éléments. Aucune classe ici. */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-2); }
+
+img { display: block; max-width: 100%; }
+
+/* L'attribut hidden l'emporte toujours, même sur un display: flex de composant (une seule règle pour toute l'app). */
+[hidden] { display: none !important; }
+
+h1, h2, h3 { font-weight: 600; line-height: 1.25; }
+
+input, button { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-2);
+  border-radius: 6px;
+  border: 3px solid var(--bg);
+}

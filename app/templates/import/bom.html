@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Importer une BOM · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="bi" data-bi
+     data-analyze-url="{{ url_for('import_bom.analyze') }}"
+     data-preview-url="{{ url_for('import_bom.preview') }}"
+     data-search-url="{{ url_for('import_bom.lcsc_search') }}"
+     data-add-url="{{ url_for('import_bom.add') }}">
+  <div class="bi-head">
+    <h1>Importer une BOM</h1>
+    <span class="bi-hint">Les pièces absentes deviennent des fiches de ton stock ; celles que tu as déjà peuvent être réapprovisionnées.</span>
+    <div class="bi-file" data-bi-file hidden>
+      <svg class="icon"><use href="#i-file"/></svg><b data-bi-fname></b><span class="bi-hint" data-bi-fmeta></span>
+      <button type="button" class="btn btn--ghost btn--sm" data-bi-change>Changer</button>
+    </div>
+  </div>
+
+  <label class="bi-drop" data-bi-drop>
+    <svg class="icon icon-lg"><use href="#i-upload"/></svg>
+    <b>Dépose ton fichier CSV ici</b>
+    <span class="bi-hint" data-bi-drop-msg>ou clique pour le choisir · export KiCad, LCSC, JLCPCB, Mouser, DigiKey, TME…</span>
+    <input type="file" accept=".csv,text/csv" hidden data-bi-input>
+  </label>
+
+  <div class="bi-body" data-bi-body hidden>
+    <div class="bi-sum" data-bi-sum></div>
+    <div class="bi-opts">
+      <span class="bi-lbl">Quantité à ajouter</span>
+      <span class="bi-seg" data-bi-mode>
+        <button type="button" data-mode="bom" class="is-on">celle de la BOM</button>
+        <button type="button" data-mode="boards">× <input type="number" min="1" value="10" data-bi-boards aria-label="Nombre de cartes"> cartes</button>
+        <button type="button" data-mode="zero">0 · juste la fiche</button>
+      </span>
+      <label class="bi-check"><input type="checkbox" data-bi-kicad checked> Générer symbole, empreinte et 3D KiCad pour les nouvelles pièces LCSC</label>
+    </div>
+    <div data-bi-sections></div>
+  </div>
+
+  <div class="bi-bar" data-bi-bar hidden>
+    <span data-bi-recap></span><span class="bi-bar__sp"></span>
+    <button type="button" class="btn btn--ghost" data-bi-change>Annuler</button>
+    <button type="button" class="btn" data-bi-submit><svg class="icon"><use href="#i-plus"/></svg> Ajouter au stock</button>
+  </div>
+</div>
+{% endblock %}

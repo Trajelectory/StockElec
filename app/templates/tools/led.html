@@ -1,0 +1,28 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res %}
+{% block tool %}
+<div class="tl-card">
+  <div class="tl-chips" data-leds aria-label="Couleur de la LED"></div>
+  <div class="tl-fields tl-fields--3">
+    {{ field('vs', 'Alimentation', '5', 'V') }}
+    {{ field('vf', 'Tension de la LED (Vf)', '2,5', 'V') }}
+    {{ field('if', 'Courant voulu', '10', 'mA', 'Une LED d\'indication brille déjà bien entre 2 et 5 mA.') }}
+  </div>
+  <div class="tl-results tl-results--led">
+    {{ res('r', 'Résistance calculée') }}
+    {{ res('e12', 'Valeur E12 au-dessus') }}
+    {{ res('stock', 'Dans ton stock', 'tl-res--accent') }}
+  </div>
+  <p class="tl-warn" data-warn hidden></p>
+</div>
+<div class="tl-card tl-card--row">
+  <svg viewBox="0 0 260 90" class="tl-svg tl-svg--wide" aria-hidden="true">
+    <g class="tl-svg__wire"><path d="M20 45h40M100 45h50M190 45h50"/></g>
+    <g class="tl-svg__part"><rect x="60" y="35" width="40" height="20"/><path d="M150 30v30l30-15zM180 30v30"/></g>
+    <path d="M168 22l8-8M176 26l8-8" class="tl-svg__accent-line"/>
+    <text x="4" y="40">+Vs</text><text x="74" y="28">R</text><text x="152" y="78">LED</text><text x="226" y="40">GND</text>
+  </svg>
+  <div class="tl-col"><span class="tl-formula">R = (Vs − Vf) / I</span>
+    <span class="tl-muted">On prend la valeur normalisée juste au-dessus : le courant réel est un peu plus faible, jamais plus fort. La tension Vf varie d'un modèle à l'autre : celle de la fiche technique est plus juste que la valeur typique.</span></div>
+</div>
+{% endblock %}

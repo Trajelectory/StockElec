@@ -1,0 +1,6 @@
+Flask>=3.0
+requests>=2.31
+pdf2image>=1.17   # vignettes des schémas PDF joints aux projets ; nécessite poppler-utils (pdftoppm) sur le système
+# curl_cffi   # OPTIONNEL : décommente et installe pour récupérer les images Mouser (pip install curl_cffi)
+pyserial>=3.5   # OPTIONNEL : widget OBS « Multimètre » (lecture du PeakTech par son câble USB)
+# faster-whisper   # OPTIONNEL : commande vocale hors ligne (pip install faster-whisper ; modèle téléchargé au premier usage)

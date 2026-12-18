@@ -1,0 +1,70 @@
+{# Aperçu d'un composant, à droite de la liste. Chargé par stock-list.js. #}
+{% import 'stock/_list_macros.html' as m %}
+<div class="stl-peek__in" data-peek-id="{{ r.id }}" {{ m.item_attrs(r) }}>
+  <div class="stl-peek__img" style="--cc: {{ r.color }}">
+    {% if r.image %}<img src="{{ r.image }}" alt="" onerror="this.remove()">{% endif %}
+    <img class="is-cat" src="{{ url_for('static', filename='img/categories/' ~ r.icon ~ '.png') }}" alt="">
+    <button type="button" class="stl-peek__close" data-stl-close aria-label="Fermer l'aperçu" title="Fermer (Échap)"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+
+  <div class="stl-peek__body">
+    <div class="stl-peek__title">
+      <b>{{ r.name }}</b>
+      {% if r.sub %}<span class="mono">{{ r.sub }}</span>{% endif %}
+      {% if r.category %}<span>{{ r.category }}</span>{% endif %}
+    </div>
+
+    <div class="stl-peek__qty s-{{ r.state }}">
+      <button type="button" data-stl-step="-1" aria-label="Retirer une pièce">−</button>
+      <span><b class="mono" data-stl-n>{{ r.qty }}</b><span class="stl-tag {{ m.tagclass(r) }}" data-stl-tag>{{ m.tag(r) or 'en stock' }}</span></span>
+      <button type="button" data-stl-step="1" aria-label="Ajouter une pièce">+</button>
+    </div>
+
+    <dl class="stl-peek__facts">
+      <dt>Emplacement</dt><dd>{{ m.loc(r) }}{% if r.loc %} <span class="stl-muted">{{ r.loc.storage }}{% if r.loc.tray_name %} · {{ r.loc.tray_name }}{% endif %}</span>{% endif %}</dd>
+      {% if r.value %}<dt>Valeur</dt><dd class="mono">{{ r.value }}</dd>{% endif %}
+      {% if r.package %}<dt>Boîtier</dt><dd class="mono">{{ r.package }}</dd>{% endif %}
+      <dt>Prix</dt><dd class="mono">{{ m.price(r) }}{% if r.price %} <span class="stl-muted">· {{ '%.2f' | format(r.price * r.qty) | replace('.', ',') }} € en stock</span>{% endif %}</dd>
+      {% if r.min %}<dt>Minimum</dt><dd class="mono">{{ r.min }}</dd>{% endif %}
+      {% if projects %}<dt>Projets</dt><dd class="stl-peek__projects">
+        {% for p in projects %}<a href="{{ url_for('projects.detail', project_id=p['id']) }}">{{ p['name'] }}</a> <span class="stl-muted mono">×{{ p['per_board'] }}{% if p['reserve'] %} · réservé{% endif %}</span>{{ '' if loop.last else ', ' }}{% endfor %}
+      </dd>{% endif %}
+    </dl>
+
+    <div class="stl-peek__block">
+      <span class="stl-lbl">Fournisseurs</span>
+      {% for s in r.refs %}
+      <span class="stl-peek__ref">
+        <span class="stl-ref {{ 'is-none' if not s.ref else 'stl-ref--sup' }}" style="--rc: {{ s.color }}">{{ s.letter }}</span>
+        <span class="stl-peek__refname">{{ s.name }}</span>
+        {% if s.ref %}<a class="mono" href="{{ s.url }}" target="_blank" rel="noopener">{{ s.ref }}</a>{% else %}<span class="stl-muted">pas de réf.</span>{% endif %}
+      </span>
+      {% endfor %}
+    </div>
+
+    <div class="stl-peek__block">
+      <span class="stl-lbl">KiCad</span>
+      <span class="stl-peek__kicad">
+        {% for k, label in [('symbol', 'Symbole'), ('footprint', 'Empreinte'), ('model_3d', 'Modèle 3D'), ('spice', 'Simulation')] %}
+        <span class="{{ 'is-on' if r.kicad[k] }}">{{ '✓' if r.kicad[k] else '✕' }} {{ label }}</span>
+        {% endfor %}
+      </span>
+    </div>
+
+    {% if movements %}
+    <div class="stl-peek__block">
+      <span class="stl-lbl">Derniers mouvements</span>
+      {% for mv in movements %}
+      <span class="stl-peek__mv">{% set inward = mv['type'] == 'in' %}<b class="mono {{ 'is-in' if inward }}">{{ '+' if inward else '−' }}{{ mv['quantity'] }}</b><span>{{ mv['note'] or '' }}</span><span class="stl-muted">{{ mv['created_at'][8:10] }}/{{ mv['created_at'][5:7] }}</span></span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="stl-peek__acts">
+      <a class="btn btn--sm" href="{{ url_for('stock.detail', component_id=r.id) }}">Ouvrir la fiche</a>
+      {% if r.datasheet %}<a class="btn btn--ghost btn--sm" href="{{ r.datasheet }}" target="_blank" rel="noopener">Datasheet</a>{% endif %}
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('labels.print_page', ids=r.id) }}" title="Imprimer l'étiquette" aria-label="Imprimer l'étiquette"><svg class="icon"><use href="#i-tag"/></svg></a>
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('stock.edit', component_id=r.id) }}" title="Modifier" aria-label="Modifier"><svg class="icon"><use href="#i-edit"/></svg></a>
+    </div>
+  </div>
+</div>

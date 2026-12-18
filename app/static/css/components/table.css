@@ -1,0 +1,33 @@
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+
+.table thead th {
+  text-align: left; font-weight: 500; font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text-3); padding: 9px 12px;
+  background: var(--surface-2); border-bottom: 1px solid var(--border);
+}
+.table thead th.num { text-align: right; }
+.table tbody td { padding: 7px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table tbody tr:last-child td { border-bottom: none; }
+
+.row { cursor: pointer; }
+.row:hover { background: var(--surface-2); }
+
+/* Vignette : image produit, sinon icône catégorie */
+.thumb { width: 30px; height: 30px; object-fit: contain; border-radius: 7px; background: var(--surface-3); }
+
+.desc { display: block; color: var(--text); }
+.sub { color: var(--text-3); font-size: 12px; }
+
+/* Pagination */
+.pager { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: var(--sp-4); }
+.pager__num, .pager__btn {
+  min-width: 32px; height: 32px; padding: 0 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 13px; color: var(--text-2);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.pager__num:hover, .pager__btn:hover { color: var(--text); border-color: var(--border-2); }
+.pager__num.is-active { background: var(--accent); border-color: transparent; color: #fff; }
+.pager__btn.is-disabled { opacity: .4; pointer-events: none; }
+.pager__gap { color: var(--text-3); padding: 0 4px; }

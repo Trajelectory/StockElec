@@ -1,0 +1,113 @@
+{# Briques de la liste du stock. Importé « with context » (args, list_url, sort_orders, active_path). #}
+
+{% macro sort_th(key, label) -%}
+  {%- set on = args.sort == key -%}
+  {%- set neworder = ('desc' if args.order == 'asc' else 'asc') if on else sort_orders[key] -%}
+  <a class="stl-th {{ 'is-on' if on }}" href="{{ list_url(sort=key, order=neworder, page=None) }}">{{ label }}{% if on %} {{ '↑' if args.order == 'asc' else '↓' }}{% endif %}</a>
+{%- endmacro %}
+
+{% macro catnode(c, depth) -%}
+  {%- set open = c.id in active_path -%}
+  {%- set kids = c.children | selectattr('total') | list -%}
+  <div class="stl-catnode">
+    <span class="stl-catrow" style="--d: {{ depth }}">
+      {% if kids %}<button type="button" class="stl-cat__tog {{ 'is-open' if open }}" data-stl-tog aria-label="Déplier {{ c.name }}" aria-expanded="{{ 'true' if open else 'false' }}"></button>{% else %}<span class="stl-cat__tog"></span>{% endif %}
+      <a class="stl-cat {{ 'is-on' if args.cat == c.id }}" href="{{ list_url(cat=c.id, page=None) }}">
+        <i style="background: {{ c.full_path | path_color }}"></i><span class="stl-cat__name">{{ c.name }}</span><span class="mono">{{ c.total }}</span>
+      </a>
+    </span>
+    {% if kids %}<div class="stl-catkids"{{ '' if open else ' hidden' }}>{% for k in kids %}{{ catnode(k, depth + 1) }}{% endfor %}</div>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro thumb(r) -%}
+  <span class="stl-thumb" style="--cc: {{ r.color }}">
+    {% if r.image %}<img src="{{ r.image }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+    <img class="is-cat" src="{{ url_for('static', filename='img/categories/' ~ r.icon ~ '.png') }}" alt="" loading="lazy">
+  </span>
+{%- endmacro %}
+
+{# Badge de la veille des prix : seulement au-delà du seuil, ou pièce rare / en fin de vie #}
+{% macro pwbadge(r) -%}
+  {%- if r.pw and r.pw.show -%}
+    {%- if r.pw.eol %} <span class="pw-badge pw-badge--up" title="Fin de vie annoncée par le fabricant">fin de vie</span>
+    {%- elif r.pw.rare %} <span class="pw-badge pw-badge--warn" title="Stock en chute chez LCSC">se raréfie</span>
+    {%- elif r.pw.var > 0 %} <span class="pw-badge pw-badge--up" title="Variation du prix sur 30 jours">↑ {{ '%+.0f'|format(r.pw.var * 100) }} %</span>
+    {%- else %} <span class="pw-badge pw-badge--down" title="Variation du prix sur 30 jours">↓ {{ '%+.0f'|format(r.pw.var * 100) }} %</span>{% endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro loc(r) -%}
+  {% if r.loc %}<a class="stl-loc mono" href="{{ url_for('rangement.index', storage=r.loc.storage_id, tray=r.loc.tray_code, hl=r.loc.tray_code ~ r.loc.idx) }}" title="{{ r.loc.storage }} · voir dans le rangement">⌖ {{ r.loc.label }}</a>
+  {% else %}<a class="stl-loc stl-loc--none" href="{{ url_for('rangement.index') }}" title="Pas encore rangé">à ranger</a>{% endif %}
+{%- endmacro %}
+
+{# Texte d'état sous la quantité ; même logique que stateTag() dans stock-list.js #}
+{% macro tag(r) -%}
+  {%- if r.state == 'out' %}rupture
+  {%- elif r.state == 'low' %}bas · min {{ r.min }}
+  {%- elif r.reserved and r.available < 0 %}manque {{ -r.available }}
+  {%- elif r.reserved %}{{ r.reserved }} rés.
+  {%- elif r.min %}/ min {{ r.min }}{% endif -%}
+{%- endmacro %}
+
+{% macro tagclass(r) -%}
+  {{- 'is-out' if r.state == 'out' else ('is-low' if r.state == 'low' else ('is-out' if r.reserved and r.available < 0 else ('is-res' if r.reserved else ''))) -}}
+{%- endmacro %}
+
+{% macro price(r) -%}
+  {%- if r.price is none %}—{% elif r.price < 0.01 %}{{ '%.4f' | format(r.price) | replace('.', ',') }} €{% elif r.price < 1 %}{{ '%.3f' | format(r.price) | replace('.', ',') }} €{% else %}{{ '%.2f' | format(r.price) | replace('.', ',') }} €{% endif -%}
+{%- endmacro %}
+
+{% macro item_attrs(r) -%}
+  data-stl-item="{{ r.id }}" data-detail="{{ url_for('stock.detail', component_id=r.id) }}"
+  data-setqty="{{ url_for('stock.set_qty', component_id=r.id) }}" data-qty="{{ r.qty }}"
+  data-min="{{ r.min }}" data-reserved="{{ r.reserved }}"
+{%- endmacro %}
+
+{% macro stock(r, buttons=True) -%}
+  <span class="stl-stock s-{{ r.state }}">
+    <span class="stl-stock__top"><b class="mono" data-stl-n>{{ r.qty }}</b><span class="stl-tag {{ tagclass(r) }}" data-stl-tag>{{ tag(r) }}</span></span>
+    <span class="stl-meter"><i data-stl-bar style="width: {{ r.bar }}%"></i></span>
+  </span>
+  {% if buttons %}<span class="stl-step">
+    <button type="button" data-stl-step="-1" aria-label="Retirer une pièce" title="Retirer une pièce">−</button>
+    <button type="button" data-stl-step="1" aria-label="Ajouter une pièce" title="Ajouter une pièce">+</button>
+  </span>{% endif %}
+{%- endmacro %}
+
+{% macro row(r) -%}
+<tr class="stl-row" {{ item_attrs(r) }}>
+  <td class="stl-c-check"><input type="checkbox" class="stl-check" value="{{ r.id }}" aria-label="Sélectionner {{ r.name }}"></td>
+  <td class="stl-c-thumb">{{ thumb(r) }}</td>
+  <td class="stl-c-name">
+    <a class="stl-name" href="{{ url_for('stock.detail', component_id=r.id) }}">{{ r.name }}</a>{{ pwbadge(r) }}
+    <span class="stl-subline mono">{{ r.sub or r.category }}</span>
+  </td>
+  <td class="stl-c-value">{% if r.value %}<span class="stl-pill stl-pill--value mono">{{ r.value }}</span>{% endif %}</td>
+  <td class="stl-c-pkg">{% if r.package %}<span class="stl-pill mono" title="{{ r.package }}">{{ r.package }}</span>{% endif %}</td>
+  <td class="stl-c-loc">{{ loc(r) }}</td>
+  <td class="stl-c-refs"><span class="stl-refs">
+    {% for s in r.refs %}{% if s.ref %}<a class="stl-ref stl-ref--sup" style="--rc: {{ s.color }}" href="{{ s.url }}" target="_blank" rel="noopener" title="{{ s.name }} : {{ s.ref }}">{{ s.letter }}</a>{% else %}<span class="stl-ref is-none" title="Pas de réf. {{ s.name }}">{{ s.letter }}</span>{% endif %}{% endfor %}
+  </span></td>
+  <td class="stl-c-kicad"><span class="stl-refs">
+    {% for k, letter, label in [('symbol', 'S', 'Symbole'), ('footprint', 'E', 'Empreinte'), ('model_3d', '3D', 'Modèle 3D')] %}<span class="stl-ref {{ 'stl-ref--kicad' if r.kicad[k] else 'is-none' }}" title="{{ label }} KiCad : {{ 'présent' if r.kicad[k] else 'absent' }}">{{ letter }}</span>{% endfor %}<span class="stl-ref {{ 'stl-ref--kicad' if r.kicad.spice else 'is-none' }}" title="Simulation SPICE : {{ 'prête dans KiCad' if r.kicad.spice else 'pas de modèle' }}">SP</span>
+  </span></td>
+  <td class="stl-c-stock"><span class="stl-stockcell">{{ stock(r) }}</span></td>
+  <td class="stl-c-price mono">{{ price(r) }}</td>
+</tr>
+{%- endmacro %}
+
+{% macro card(r) -%}
+<article class="stl-card" {{ item_attrs(r) }}>
+  <span class="stl-card__img">{{ thumb(r) }}
+    <input type="checkbox" class="stl-check" value="{{ r.id }}" aria-label="Sélectionner {{ r.name }}">
+    <span class="stl-card__loc">{{ loc(r) }}</span>
+  </span>
+  <span class="stl-card__body">
+    <a class="stl-name" href="{{ url_for('stock.detail', component_id=r.id) }}">{{ r.name }}</a>
+    <span class="stl-card__pills">{% if r.value %}<span class="stl-pill stl-pill--value mono">{{ r.value }}</span>{% endif %}{% if r.package %}<span class="stl-pill mono">{{ r.package }}</span>{% endif %}</span>
+    <span class="stl-card__stock">{{ stock(r) }}</span>
+  </span>
+</article>
+{%- endmacro %}

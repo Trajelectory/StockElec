@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% block title %}Assemblage · {{ p['name'] }} · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+<div class="asm" data-asm
+     data-state-url="{{ url_for('assembly.state', project_id=p['id']) }}"
+     data-finish-url="{{ url_for('assembly.finish', project_id=p['id']) }}"
+     data-board-url="{{ url_for('assembly.board_json', project_id=p['id']) }}"
+     data-settings-url="{{ url_for('assembly.settings', project_id=p['id']) }}"
+     data-order-url="{{ url_for('orders.new', source='project', project=p['id']) }}"
+     data-files-url="{{ url_for('projects.detail', project_id=p['id'], tab='files') }}"
+     data-leds="{{ '1' if led_on }}">
+  <script type="application/json" data-asm-data>{{ data|tojson }}</script>
+
+  {# ───────── En-tête : carte(s), étapes, avancement, chrono ───────── #}
+  <header class="asm-head">
+    <div class="asm-head__id">
+      <a class="asm-back" href="{{ url_for('projects.detail', project_id=p['id']) }}">← {{ p['name'] }}{% if p['revision'] %} · rév. {{ p['revision'] }}{% endif %}</a>
+      <span class="asm-head__title"><h1>Assemblage</h1>
+        <span class="asm-boards">
+          <button type="button" data-boards-step="-1" aria-label="Une carte de moins">−</button>
+          <b class="mono" data-boards>1</b><span data-boards-lbl>carte</span>
+          <button type="button" data-boards-step="1" aria-label="Une carte de plus">+</button>
+        </span></span>
+    </div>
+    <nav class="asm-steps" aria-label="Étapes">
+      <button type="button" data-goto="pick"><i>1</i>Kit</button>
+      <button type="button" data-goto="solder"><i>2</i>Souder</button>
+      <button type="button" data-goto="check"><i>3</i>Contrôler</button>
+      <button type="button" data-goto="done"><i>4</i>Clore</button>
+    </nav>
+    <div class="asm-head__right">
+      <span class="asm-progress"><span class="mono" data-progress-txt></span>
+        <span class="asm-bar"><i data-progress-bar></i><s data-progress-miss></s></span></span>
+      <span class="asm-timer" data-timer>
+        <i data-timer-dot></i><b class="mono" data-timer-time>0:00:00</b><span class="asm-muted" data-timer-eta></span>
+        <button type="button" data-timer-pause title="Pause : le chrono s'arrête">❚❚</button>
+      </span>
+      <span class="asm-pill" data-wake hidden></span>
+      <span class="asm-save" data-save hidden></span>
+      <button type="button" class="btn btn--ghost btn--sm" data-bench title="Tout en très gros, lisible depuis l'établi (touche E)">◐ Mode établi</button>
+      <button type="button" class="btn btn--ghost btn--sm" data-fullscreen title="Plein écran">⤢</button>
+    </div>
+  </header>
+
+  {# ───────── 1 · Kit ───────── #}
+  <section class="asm-phase asm-layout asm-layout--side" data-phase="pick" hidden>
+    <div class="asm-card asm-card--flush asm-kit">
+      <div class="asm-card__head"><b>Kit</b><span class="asm-muted">un seul tour des tiroirs, dans l'ordre des cases</span>
+        <span class="asm-card__tools">
+          <button type="button" class="btn btn--ghost btn--sm" data-margins-open title="Pièces en plus pour les petits boîtiers">Marges</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-print>Imprimer la liste</button></span></div>
+      <div data-pick-list></div>
+    </div>
+    <aside class="asm-side">
+      <div class="asm-card asm-card--accent" data-next-tray></div>
+      {% if led_on and led_front %}<div class="asm-card led-front" data-led-front hidden>
+        <span class="asm-lbl">Sur les LED, en direct</span>
+        {% for st in led_front %}<div class="led-front__furn"><span class="asm-muted">{{ st['name'] }}</span>
+          <div class="led-front__trays">{% for t in st['trays'] %}<span class="led-front__t" data-led-tray-tile="{{ t['id'] }}" title="{{ t['name'] or '' }}"><i></i>{{ t['label'] }}</span>{% endfor %}</div></div>{% endfor %}
+      </div>{% endif %}
+      <div class="asm-card asm-card--warn" data-missing hidden></div>
+      <button type="button" class="btn asm-big" data-goto="solder">Kit prêt : souder →</button>
+    </aside>
+  </section>
+
+  {# ───────── 2 · Souder ───────── #}
+  <section class="asm-phase asm-solder" data-phase="solder" hidden>
+    <div class="asm-card asm-card--flush asm-order">
+      <div class="asm-card__head"><b>Ordre de soudure</b><span class="asm-muted" data-order-hint></span></div>
+      <div class="asm-order__list" data-solder-list></div>
+    </div>
+
+    <div class="asm-center">
+      <div class="asm-card asm-card--flush asm-board-card">
+        <div class="asm-board__bar">
+          <span class="asm-seg"><button type="button" data-side="F" class="is-on">Dessus</button><button type="button" data-side="B">Dessous</button></span>
+          <span class="asm-seg"><button type="button" data-show="current" class="is-on">Pièce en cours</button><button type="button" data-show="left">Restantes</button><button type="button" data-show="all">Tout</button></span>
+          <button type="button" class="asm-chipbtn" data-follow title="Zoomer automatiquement sur la pièce en cours">Suivre</button>
+          <button type="button" class="asm-chipbtn is-on" data-loupe-toggle title="Loupe sur la référence en cours (touche L)">Loupe</button>
+          <span class="asm-muted asm-board__src" data-board-src></span>
+        </div>
+        {% if data.board.kind == 'cpl' %}
+        <p class="asm-simple"><svg class="icon"><use href="#i-info"/></svg>
+          <span><b>Aperçu simplifié.</b> Le projet n'a que le fichier de placement ({{ data.board.name }}) : positions justes, mais ni contour réel ni pastilles.
+          Ajoute le <span class="mono">.kicad_pcb</span> aux fichiers du projet pour la vraie carte, la loupe et la broche 1.</span></p>
+        {% endif %}
+        <div class="asm-board" data-board><p class="asm-muted asm-board__empty">Chargement de la carte…</p>
+        </div>
+        <div class="asm-loupe" data-loupe hidden><span class="asm-loupe__cap mono" data-loupe-cap></span><svg data-loupe-svg></svg><span class="asm-loupe__foot" data-loupe-foot></span></div>
+        <div class="asm-tip" data-tip hidden></div>
+      </div>
+      <div class="asm-card asm-card--accent asm-current" data-current></div>
+    </div>
+
+    <aside class="asm-solder__side">
+      <div class="asm-card" data-boards-card></div>
+      <div class="asm-card asm-card--warn" data-history hidden></div>
+      <div class="asm-card" data-next></div>
+      <div class="asm-card asm-keys">
+        <span><b>Raccourcis</b> <span class="asm-muted">· une pédale USB réglée sur Espace marche aussi</span></span>
+        <dl>
+          <dt><kbd>Espace</kbd></dt><dd>soudée : la réf. suivante, puis la ligne suivante</dd>
+          <dt><kbd>⌫</kbd></dt><dd>annuler le dernier geste</dd>
+          <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>ligne précédente / suivante</dd>
+          <dt><kbd>M</kbd></dt><dd>pas là : la ligne passe dans « à finir »</dd>
+          <dt><kbd>P</kbd></dt><dd>une pièce perdue (décomptée en plus)</dd>
+          <dt><kbd>N</kbd></dt><dd>note sur la référence en cours</dd>
+          <dt><kbd>F</kbd> · <kbd>L</kbd> · <kbd>E</kbd></dt><dd>retourner la carte · loupe · mode établi</dd>
+        </dl>
+        <span class="asm-muted">Chaque geste est enregistré tout de suite : onglet fermé ou PC redémarré, tu reprends au même endroit.</span>
+      </div>
+    </aside>
+  </section>
+
+  {# ───────── 3 · Contrôler ───────── #}
+  <section class="asm-phase asm-layout asm-layout--side" data-phase="check" hidden>
+    <div class="asm-card asm-check">
+      <div class="asm-check__head"><b>Contrôler</b><span class="asm-seg" data-check-boards></span></div>
+      <div data-check></div>
+    </div>
+    <aside class="asm-side">
+      <div class="asm-card" data-check-sum></div>
+      <button type="button" class="btn asm-big" data-goto="done">Clore l'assemblage →</button>
+    </aside>
+  </section>
+
+  {# ───────── 4 · Clore ───────── #}
+  <section class="asm-phase asm-layout asm-layout--side" data-phase="done" hidden>
+    <div class="asm-card asm-card--flush">
+      <div class="asm-card__head"><b>Décompte du stock</b><span class="asm-muted">soudées + perdues ; la marge non utilisée retourne dans sa case</span></div>
+      <div class="asm-tally asm-tally--head"><span>Pièce</span><span>Case</span><span class="ta-r">À retirer</span><span class="ta-r">Stock après</span></div>
+      <div data-tally></div>
+    </div>
+    <aside class="asm-side">
+      <div class="asm-card"><span class="asm-lbl">Bilan</span><div class="asm-kpis" data-kpis></div><span class="asm-muted" data-below></span></div>
+      <div class="asm-card asm-card--warn" data-todo hidden></div>
+      <label class="asm-f">Note pour la prochaine fois (va dans le carnet du projet)
+        <textarea rows="3" data-note placeholder="Carte 2 : pont sur U1 broches 7-8, repris à la tresse."></textarea></label>
+      <div class="asm-finish" data-finish-box></div>
+      <p class="asm-error" data-error hidden></p>
+      <form method="post" action="{{ url_for('assembly.abandon', project_id=p['id']) }}" class="asm-abandon" data-asm-abandon>
+        <button type="submit" class="asm-link">Abandonner cet assemblage (le stock n'est pas touché)</button>
+      </form>
+    </aside>
+  </section>
+
+  {# ───────── Fenêtres ───────── #}
+  <dialog class="asm-dialog" data-note-dialog>
+    <form method="dialog">
+      <b data-note-title>Note</b>
+      <div class="asm-muted" data-note-context></div>
+      <textarea rows="4" data-note-text maxlength="500"></textarea>
+      <div class="asm-dialog__acts"><button type="button" class="btn btn--ghost" data-note-cancel>Annuler</button><button type="submit" class="btn" value="ok">Enregistrer</button></div>
+    </form>
+  </dialog>
+  <dialog class="asm-dialog" data-margins-dialog>
+    <form method="dialog">
+      <b>Marges de perte</b>
+      <span class="asm-muted">Pièces en plus à sortir par ligne, pour tous tes projets. Ce qui n'est pas utilisé retourne dans sa case : seules les pièces soudées ou perdues sont décomptées.</span>
+      <div class="asm-margins" data-margins-fields></div>
+      <div class="asm-dialog__acts"><button type="button" class="btn btn--ghost" data-margins-cancel>Annuler</button><button type="submit" class="btn" value="ok">Enregistrer</button></div>
+    </form>
+  </dialog>
+</div>
+{% endblock %}

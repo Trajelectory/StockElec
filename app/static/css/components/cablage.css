@@ -1,0 +1,50 @@
+/* Fiche de câblage d'un meuble lumineux : écran (barre de réglages) + feuilles A4 paysage imprimables.
+   Les feuilles restent blanches dans les deux thèmes : c'est du papier. */
+.cab { --ink: #1b1f27; --ink2: #5b6472; --ink3: #9099a6; --line: #d9dde3; }
+.cab-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 14px; }
+.cab-head h1 { font-size: 22px; margin: 0; }
+.cab-sub { color: var(--text-2); font-size: 13px; }
+.cab-tools { display: flex; gap: 8px; margin-left: auto; align-items: center; flex-wrap: wrap; }
+.cab-msg { font-size: 12.5px; color: var(--text-2); }
+.cab-opts { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 10px 16px; margin-bottom: 18px; font-size: 13px; color: var(--text-2); }
+.cab-opts label { display: flex; align-items: center; gap: 6px; }
+.cab-opts input { width: 64px; height: 28px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border-2); border-radius: var(--r-sm); padding: 0 6px; }
+.cab-opts__note { flex-basis: 100%; font-size: 12px; color: var(--text-3); }
+
+.cab-sheet { background: #fff; color: var(--ink); width: 297mm; min-height: 210mm; margin: 0 auto 22px; padding: 9mm 11mm 12mm; border-radius: 4px; position: relative; box-sizing: border-box; overflow: hidden; }
+.cab-sh-top { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 7px; margin-bottom: 14px; font-size: 13px; }
+.cab-sh-top h2 { margin: 0; font-size: 20px; color: var(--ink); }
+.cab-r { margin-left: auto; font-size: 12px; color: var(--ink2); display: flex; gap: 10px; align-items: center; }
+.cab-foot { position: absolute; left: 11mm; right: 11mm; bottom: 5mm; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink3); border-top: 1px solid var(--line); padding-top: 4px; }
+.cab-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); margin: 0 0 6px; font-weight: 600; }
+.cab-lbl-n { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink3); margin-left: 6px; }
+.cab-ov { display: grid; grid-template-columns: 55% 1fr; gap: 24px; }
+.cab-ov2 { display: grid; grid-template-columns: 400px 1fr; gap: 24px; margin-top: 10px; }
+.cab-ov-svg { width: 100%; height: auto; display: block; }
+.cab-t { border-collapse: collapse; width: 100%; font-size: 12px; color: var(--ink); }
+.cab-t td, .cab-t th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+.cab-t th { font-size: 10.5px; color: var(--ink2); font-weight: 600; }
+.cab-t .is-empty td { color: var(--ink3); }
+.cab-tot td { border-bottom: 0; }
+.cab-note { font-size: 11px; color: var(--ink2); margin: 5px 0 12px; line-height: 1.45; }
+.cab-warn { color: #b45309; font-weight: 600; }
+.cab-bad { color: #b91c1c; font-weight: 700; }
+.cab-sel { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); padding: 1px 4px; }
+.cab-print { display: none; }
+.cab-pin { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.cab-pin div { border: 1.5px solid var(--ink); border-radius: 4px; text-align: center; padding: 3px 2px; font-size: 10.5px; line-height: 1.25; }
+.cab-pin div b { display: block; font-size: 13px; }
+.cab-pin .d1 { background: #f5f0ff; } .cab-pin .d2 { background: #eef3ff; } .cab-pin .p { background: #fdebe3; }
+.cab-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 11px; color: var(--ink2); align-items: center; margin-top: 6px; }
+.cab-leg i { display: inline-block; width: 20px; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.cab-tray-svg { width: 100%; height: auto; display: block; }
+
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  body { background: #fff !important; }
+  .navbar, nav, .cab-head, .cab-opts, .cab-noprint, .flash, .flashes { display: none !important; }
+  main.container { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .cab-sheet { margin: 0; border-radius: 0; width: 297mm; height: 210mm; page-break-after: always; break-after: page; }
+  .cab-sel { display: none; } .cab-print { display: inline; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Modifier' if block else 'Nouveau bloc' }} · {{ app_name }}{% endblock %}
+{% block content %}
+<a class="backlink" href="{{ url_for('design_blocks.index', id=block['id'] if block else None) }}">
+  <svg class="icon"><use href="#i-arrow-left"/></svg> Retour
+</a>
+<div class="form-page">
+  <h1 class="page-title">{{ 'Modifier le bloc' if block else 'Nouveau bloc de conception' }}</h1>
+  <form method="post" action="{{ url_for('design_blocks.edit', block_id=block['id']) if block else url_for('design_blocks.new') }}" enctype="multipart/form-data">
+    <div class="cfg-card">
+      <div class="ff"><label class="ff__lbl">Nom</label>
+        <input class="cfg-input" name="name" value="{{ block['name'] if block else '' }}" placeholder="Étage alimentation 5V" required>
+      </div>
+      <div class="ff"><label class="ff__lbl">Description</label>
+        <input class="cfg-input" name="description" value="{{ block['description'] if block else '' }}" placeholder="Régulateur linéaire + filtrage, prêt à l'emploi">
+      </div>
+      <div class="ff"><label class="ff__lbl">Tags</label>
+        <input class="cfg-input" name="tags" value="{{ block['tags'] if block else '' }}" placeholder="alimentation, 5V, linéaire (séparés par des virgules)">
+      </div>
+    </div>
+
+    {% if not block %}
+    <div class="cfg-card db-drop-card">
+      <div class="ff__lbl">Fichiers <span class="ff__opt">(optionnel, ajoutables aussi après création)</span></div>
+      <div class="db-drop" data-db-drop>
+        <input type="file" name="file" id="db-drop-input" multiple hidden data-db-drop-input>
+        <label for="db-drop-input" class="db-drop__zone" data-db-drop-zone>
+          <svg class="icon icon-lg"><use href="#i-file"/></svg>
+          <p><strong>Glisse tes fichiers ici</strong> ou clique pour parcourir</p>
+          <p class="db-drop__hint"><code>.json</code>, <code>.kicad_sch</code>, <code>.kicad_pcb</code> — type déduit automatiquement</p>
+        </label>
+        <ul class="db-drop__list" data-db-drop-list hidden></ul>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="form-page__actions">
+      <button class="btn" type="submit"><svg class="icon"><use href="#i-check"/></svg> {{ 'Enregistrer' if block else 'Créer le bloc' }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

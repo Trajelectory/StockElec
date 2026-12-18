@@ -1,0 +1,9 @@
+/* Indicateur de stock : pastille + valeur, code couleur sémantique. */
+.qty { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 13px; font-weight: 500; }
+.qty .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+
+/* Bandeau de métriques (haut de page) */
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); margin: var(--sp-5) 0; }
+.metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px 16px; display: flex; flex-direction: column; gap: 3px; }
+
+@media (max-width: 620px) { .metrics { grid-template-columns: 1fr; } }

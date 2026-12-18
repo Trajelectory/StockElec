@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+{% from 'partials/_catnode.html' import catnode %}
+{% block title %}Ajouter un composant · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+<div class="ad" data-add
+     data-lookup-url="{{ url_for('enrichment.lookup_json') }}" data-cad-url="{{ url_for('enrichment.cad') }}"
+     data-place-url="{{ url_for('enrichment.place') }}" data-tray-url="{{ url_for('enrichment.tray', tray_id=0) }}"
+     data-print-url="{{ url_for('labels.print_page') }}" data-kicad-ready="{{ '1' if kicad_ready }}">
+
+  <div class="ad-head">
+    <div>
+      <h1 class="ad-title">Ajouter un composant</h1>
+      <span class="ad-sub">Une référence suffit : StockElec récupère le reste et te propose une place dans tes tiroirs.</span>
+    </div>
+    <a class="btn btn--ghost ad-head__act" href="{{ url_for('import_bom.index') }}"><svg class="icon"><use href="#i-upload"/></svg> Importer un panier ou une BOM</a>
+  </div>
+
+  {# ───────── Recherche ───────── #}
+  <section class="ad-card ad-search">
+    <div class="ad-search__row">
+      <label class="ad-search__box"><svg class="icon"><use href="#i-search"/></svg>
+        <input type="text" data-ad-ref autocomplete="off" spellcheck="false" autofocus
+               placeholder="Colle une réf. ou scanne un sachet…" aria-label="Référence du composant"></label>
+      <button type="button" class="btn ad-search__go" data-ad-lookup>Rechercher</button>
+    </div>
+    <div class="ad-search__hints">
+      <span class="ad-muted">Accepté :</span>
+      <span class="ad-hint"><b class="mono">C25744</b> réf. LCSC</span>
+      <span class="ad-hint"><b class="mono">595-…</b> Mouser</span>
+      <span class="ad-hint"><b class="mono">…-ND</b> DigiKey</span>
+      <span class="ad-hint"><b class="mono">NE5532P</b> symbole TME</span>
+      <span class="ad-hint"><svg class="icon"><use href="#i-scan"/></svg> QR code d'un sachet LCSC : réf. et quantité d'un coup</span>
+      <button type="button" class="ad-link ad-search__manual" data-ad-manual-open>Pas de référence ? Saisie manuelle</button>
+    </div>
+    <div class="ad-status" data-ad-status hidden></div>
+  </section>
+
+  {# ───────── Page vide : derniers ajouts ───────── #}
+  <div class="ad-layout" data-ad-empty>
+    <section class="ad-card ad-card--flush" data-ad-recent>
+      <div class="ad-card__head"><b>Ajoutés récemment</b><span class="ad-muted">pour vérifier une saisie ou réimprimer une étiquette</span></div>
+      {% for r in recent %}
+      <a class="ad-recent" href="{{ url_for('stock.detail', component_id=r.id) }}">
+        <span class="ad-thumb">{% if r.image_path %}<img src="{{ url_for('media', filename=r.image_path) }}" alt="" loading="lazy">{% endif %}</span>
+        <span class="ad-recent__name"><span>{{ r.description or r.mpn or '—' }}</span><span class="mono">{{ r.lcsc_part_number or r.mpn or '' }}</span></span>
+        <span class="mono ad-recent__qty">{{ r.quantity }} pcs</span>
+        <span>{% if r.loc %}<span class="ad-loc">⌖ {{ r.loc.label }}</span>{% else %}<span class="ad-loc ad-loc--none">à ranger</span>{% endif %}</span>
+        <span class="ad-muted ad-recent__when">{{ r.created_at[8:10] }}/{{ r.created_at[5:7] }}</span>
+      </a>
+      {% else %}
+      <p class="ad-empty">Rien pour l'instant : ton premier composant apparaîtra ici.</p>
+      {% endfor %}
+    </section>
+    <section class="ad-card">
+      <b>Ajouter vite plusieurs composants</b>
+      <span class="ad-muted">Avec une douchette USB, scanne les QR codes des sachets LCSC à la suite : chaque scan remplit la réf. et la quantité. Entrée une deuxième fois ajoute le composant et vide la page pour le suivant.</span>
+      <span class="ad-muted">Pour une commande entière, <a href="{{ url_for('import_bom.index') }}">l'import d'un panier ou d'une BOM</a> ajoute tout en une fois.</span>
+    </section>
+  </div>
+
+  {# ───────── Fiche + mise en stock ───────── #}
+  <form class="ad-layout" method="post" action="{{ url_for('enrichment.save') }}" enctype="multipart/form-data" data-ad-form hidden>
+    {% for k in ['source'] + suppliers|map(attribute='field')|list + ['mpn', 'manufacturer', 'package',
+                 'description', 'description_long', 'category_path', 'parent_category_id', 'parent_category_name',
+                 'datasheet_url', 'product_url', 'image_url', 'moq'] %}<input type="hidden" name="{{ k }}">{% endfor %}
+    <input type="hidden" name="attributes" value="{}">
+    <input type="hidden" name="restock_id">
+    <input type="hidden" name="tray_id"><input type="hidden" name="cell_idx">
+    <input type="hidden" name="ajax">
+
+    <section class="ad-main">
+      <div class="ad-existing" data-ad-existing hidden>
+        <span class="ad-existing__ico">✓</span>
+        <span class="ad-existing__txt"><b data-ad-existing-title></b><span class="ad-muted">Rien n'est dupliqué : la quantité saisie s'ajoute à l'existant. La fiche n'est pas modifiée.</span></span>
+        <a class="btn btn--ghost btn--sm" data-ad-existing-link href="#">Ouvrir la fiche</a>
+      </div>
+
+      {# Pièce trouvée chez un fournisseur #}
+      <div class="ad-card" data-ad-found hidden>
+        <div class="ad-id">
+          <span class="ad-id__img" data-ad-img><svg class="icon"><use href="#i-cat-ic"/></svg></span>
+          <div class="ad-id__main">
+            <input class="ad-id__title" data-bind="description" aria-label="Description" title="Description : tu peux la modifier">
+            <span class="ad-muted ad-id__long" data-ad-long></span>
+            <span class="ad-pills" data-ad-pills></span>
+          </div>
+        </div>
+        <div class="ad-refs" data-ad-refs></div>
+      </div>
+
+      <div class="ad-similar" data-ad-similar hidden></div>
+
+      <div class="ad-split" data-ad-details hidden>
+        <div class="ad-card">
+          <span class="ad-card__line"><span class="ad-lbl">Caractéristiques</span><span class="ad-muted" data-ad-src></span></span>
+          <div class="ad-attrs" data-ad-attrs></div>
+          <span class="ad-links" data-ad-links></span>
+        </div>
+        <div class="ad-card">
+          <span class="ad-lbl">Pour KiCad</span>
+          <div class="ad-cad" data-ad-cad><span class="ad-muted">Vérification…</span></div>
+          <span class="ad-muted" data-ad-cad-note></span>
+        </div>
+      </div>
+
+      {# Saisie manuelle #}
+      <div class="ad-card" data-ad-manual hidden>
+        <span class="ad-card__line"><b>Saisie manuelle</b><span class="ad-muted">pour une pièce AliExpress, un module, un lot sans référence</span></span>
+        <div class="ad-manual">
+          <label class="ad-photo" data-ad-photo>
+            <input type="file" name="photo" accept="image/*" hidden data-ad-photo-input>
+            <span data-ad-photo-empty><svg class="icon"><use href="#i-image"/></svg>Photo<br><small>clique ou glisse</small></span>
+            <img alt="" hidden data-ad-photo-img>
+          </label>
+          <div class="ad-fields">
+            <label class="ad-f">Description<input class="ad-in" data-bind="description" placeholder="Module convertisseur buck MP1584EN 3 A"></label>
+            <div class="ad-fields ad-fields--3">
+              <label class="ad-f">Fabricant<input class="ad-in" data-bind="manufacturer"></label>
+              <label class="ad-f">Réf. fabricant<input class="ad-in mono" data-bind="mpn"></label>
+              <label class="ad-f">Boîtier<input class="ad-in" data-bind="package" placeholder="0603, SOT-23, module…"></label>
+            </div>
+            <div class="ad-fields ad-fields--2">
+              <label class="ad-f">Lien d'achat<input class="ad-in mono" data-bind="product_url" placeholder="https://…"></label>
+              <label class="ad-f">Datasheet<input class="ad-in mono" data-bind="datasheet_url" placeholder="https://…"></label>
+            </div>
+          </div>
+        </div>
+        <span class="ad-muted">La réf. fabricant permet de retrouver plus tard une réf. Mouser, DigiKey ou TME depuis la fiche.</span>
+      </div>
+
+      {# Session #}
+      <div class="ad-card ad-card--flush" data-ad-session hidden>
+        <div class="ad-card__head"><b>Ajoutés pendant cette session</b><span class="ad-muted" data-ad-session-sum></span>
+          <a class="btn btn--ghost btn--sm ad-card__act" data-ad-session-print href="#" hidden>Imprimer les étiquettes</a>
+          <button type="button" class="ad-link" data-ad-session-clear>Vider</button></div>
+        <div data-ad-session-rows></div>
+      </div>
+    </section>
+
+    {# ───────── Panneau ───────── #}
+    <aside class="ad-card ad-panel">
+      <b class="ad-panel__title" data-ad-panel-title>Mise en stock</b>
+      <div class="ad-fields ad-fields--2">
+        <label class="ad-f"><span data-ad-qty-label>Quantité</span>
+          <span class="ad-step"><button type="button" data-ad-step="-1" aria-label="Moins">−</button><input name="quantity" class="mono" inputmode="numeric" value="1" data-ad-qty aria-label="Quantité"><button type="button" data-ad-step="1" aria-label="Plus">+</button></span>
+          <span class="ad-f__hint" data-ad-qty-hint></span></label>
+        <label class="ad-f">Prix unitaire
+          <span class="ad-in ad-in--unit"><input name="unit_price" class="mono" inputmode="decimal" data-ad-price aria-label="Prix unitaire"><span>€</span></span>
+          <span class="ad-f__hint" data-ad-value></span></label>
+      </div>
+      <div class="ad-after" data-ad-after hidden><span class="ad-muted">Stock après</span><b class="mono" data-ad-after-val></b><span class="ad-muted">pcs</span></div>
+
+      <div data-ad-new-only>
+        <div class="ad-fields ad-fields--2">
+          <label class="ad-f">Stock minimum<span class="ad-in ad-in--unit"><input name="min_stock" class="mono" inputmode="numeric" value="0"><span>pcs</span></span></label>
+          <div class="ad-f"><span id="ad-cat-label">Catégorie</span>
+            <div class="treesel" data-treesel data-empty-label="Aucune catégorie">
+              <button type="button" class="treesel__trigger" data-treesel-trigger aria-labelledby="ad-cat-label">
+                <span class="treesel__label" data-treesel-label>Aucune catégorie</span><span class="treesel__chev"></span></button>
+              <input type="hidden" name="category_id" data-treesel-input value="" data-ad-cat>
+              <div class="treesel__panel" data-treesel-panel hidden>
+                <input type="text" class="treesel__search" data-treesel-search placeholder="Filtrer les catégories…" autocomplete="off" aria-label="Filtrer les catégories">
+                <div class="treesel__scroll" data-treesel-tree>
+                  <button type="button" class="treesel__opt treesel__opt--auto" data-treesel-opt data-id="" data-path="">Aucune catégorie</button>
+                  {% for c in cat_tree %}{{ catnode(c, None) }}{% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ad-place" data-ad-place>
+        <span class="ad-card__line"><span class="ad-lbl">Où le ranger ?</span>
+          <button type="button" class="ad-link" data-ad-later>ranger plus tard</button></span>
+        <div class="ad-place__box" data-ad-place-box>
+          <span class="ad-place__head"><span class="ad-loc" data-ad-cell>—</span><b data-ad-tray-name></b><span class="ad-muted" data-ad-why></span></span>
+          <div class="ad-grid" data-ad-grid></div>
+          <label class="ad-place__tray">Tiroir
+            <select class="ad-select" data-ad-tray>
+              {% for t in trays %}<option value="{{ t.id }}" {{ 'disabled' if not t.free }}>{{ t.storage }} · {{ t.code }}{% if t.name %} {{ t.name }}{% endif %} — {{ t.free }} libre{{ 's' if t.free > 1 }}</option>{% endfor %}
+            </select></label>
+        </div>
+        <p class="ad-muted ad-place__off" data-ad-place-off hidden>Pas rangé pour l'instant : tu le placeras depuis le Rangement. <button type="button" class="ad-link" data-ad-later-undo>Choisir une case</button></p>
+        {% if not trays %}<p class="ad-muted">Aucun tiroir défini : crée-les dans le Rangement pour qu'une case te soit proposée.</p>{% endif %}
+      </div>
+
+      <label class="ad-f">Note<input class="ad-in" name="notes" placeholder="optionnel : provenance, usage…"></label>
+
+      <div class="ad-checks">
+        <label class="ad-check"><input type="checkbox" name="label" value="1" checked data-ad-label>
+          <span>Imprimer l'étiquette<small>tout de suite avec « Ajouter », ou à la fin pour une série</small></span></label>
+        <label class="ad-check" data-ad-kicad-row><input type="checkbox" name="kicad" value="1" data-ad-kicad>
+          <span>Générer le symbole et l'empreinte KiCad<small data-ad-kicad-hint>en arrière-plan, avec JLC2KiCadLib</small></span></label>
+      </div>
+
+      <div class="ad-actions">
+        <button type="submit" class="btn ad-actions__main" data-ad-submit>Ajouter au stock</button>
+        <button type="button" class="btn btn--ghost" data-ad-next>Ajouter et saisir le suivant</button>
+        <span class="ad-muted ad-actions__hint">Entrée dans la recherche, une fois la fiche affichée = ajouter et passer au suivant</span>
+        <p class="ad-error" data-ad-error hidden></p>
+      </div>
+    </aside>
+  </form>
+</div>
+{% endblock %}

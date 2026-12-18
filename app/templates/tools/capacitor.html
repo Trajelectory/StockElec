@@ -1,0 +1,27 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field %}
+{% block tool %}
+<div class="tl-split tl-split--even">
+  <div class="tl-card">
+    <b>Lire un marquage</b>
+    <span class="tl-in tl-in--big"><input value="104K" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Marquage du condensateur" data-cap-code></span>
+    <span class="tl-examples">Exemples : {% for c in ['104', '473J', '4n7', '2A223J', '1H101K', '2p2'] %}<button type="button" data-ex="{{ c }}">{{ c }}</button>{% endfor %}</span>
+    <div class="tl-res" data-res="decode"><span class="tl-res__lbl">Valeur</span><b data-out>—</b><span class="tl-res__hint" data-hint></span></div>
+    <div class="tl-res tl-res--stock" data-res="stock"><span class="tl-res__lbl">Dans ton stock</span><span data-out>—</span><span class="tl-res__hint" data-hint></span></div>
+  </div>
+  <div class="tl-card">
+    <b>Convertir</b>
+    <div class="tl-fields">
+      {{ field('pf', 'Picofarads', '100000', 'pF') }}
+      {{ field('nf', 'Nanofarads', '100', 'nF') }}
+      {{ field('uf', 'Microfarads', '0,1', 'µF') }}
+    </div>
+    <span class="tl-muted">Tape dans n'importe quel champ, les deux autres suivent. 1 µF = 1 000 nF = 1 000 000 pF.</span>
+  </div>
+</div>
+<div class="tl-card tl-card--flush">
+  <div class="tl-card__head"><b>Correspondances courantes</b><span class="tl-muted">le code donne la valeur en pF : deux chiffres puis le nombre de zéros</span></div>
+  <div class="tl-row tl-row--cap tl-row--head"><span>Code</span><span class="tl-nocase">pF</span><span class="tl-nocase">nF</span><span class="tl-nocase">µF</span><span>En stock</span></div>
+  <div data-cap-table></div>
+</div>
+{% endblock %}

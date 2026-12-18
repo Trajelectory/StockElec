@@ -1,0 +1,52 @@
+<header class="navbar">
+  <div class="navbar__inner">
+    <a class="brand" href="{{ url_for('home.index') }}">
+      <svg class="brand__mark"><use href="#i-logo"/></svg>
+      <span class="brand__name">{{ app_name }}</span>
+    </a>
+
+    {% set ep = request.endpoint or '' %}
+    {% set links = [
+      ('stock.index', 'i-box', 'Stock', ep == 'stock.index'),
+      ('rangement.index', 'i-grid', 'Rangement', request.blueprint == 'rangement'),
+      ('projects.index', 'i-board', 'Projets', ep.startswith('projects.') or request.blueprint in ('assembly', 'copilot')),
+      ('design_blocks.index', 'i-copy', 'Blocs', request.blueprint == 'design_blocks'),
+      ('orders.index', 'i-download', 'Commandes', request.blueprint == 'orders'),
+      ('watch.index', 'i-euro', 'Veille', request.blueprint == 'watch'),
+      ('labels.index', 'i-tag', 'Étiquettes', request.blueprint == 'labels'),
+      ('tools.index', 'i-tool', 'Outils', request.blueprint == 'tools'),
+      ('import_bom.index', 'i-upload', 'Importer', request.blueprint == 'import_bom'),
+      ('enrichment.add', 'i-plus', 'Ajouter', request.blueprint == 'enrichment'),
+    ] %}
+    <nav class="navlinks">
+      {% for endpoint, icon, label, active in links %}
+      <a class="navlink {{ 'is-active' if active }}" href="{{ url_for(endpoint) }}" title="{{ label }}" {{ 'aria-current=page' if active }}>
+        <svg class="icon"><use href="#{{ icon }}"/></svg><span class="navlink__txt">{{ label }}</span>
+        {%- if endpoint == 'watch.index' %}{% set n_watch = watch_unseen() %}{% if n_watch %}<span class="navlink__badge">{{ n_watch }}</span>{% endif %}{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+
+    <form class="search" method="get" action="{{ url_for('stock.index') }}">
+      <svg class="icon search__icon"><use href="#i-search"/></svg>
+      <input class="search__input" type="search" name="q"
+             value="{{ q if q is defined else '' }}"
+             placeholder="Référence, description, fabricant…" autocomplete="off">
+    </form>
+
+    <a class="iconbtn navbar__search-btn" href="{{ url_for('stock.index') }}" aria-label="Rechercher dans le stock"
+       title="Rechercher dans le stock"><svg class="icon"><use href="#i-search"/></svg></a>
+
+    <button class="iconbtn" type="button" data-voice aria-label="Commande vocale (touche V)"
+            title="Commande vocale — touche V"><svg class="icon"><use href="#i-mic"/></svg></button>
+
+    <a class="iconbtn" href="{{ url_for('settings.index') }}" aria-label="Réglages"
+       title="Réglages"><svg class="icon"><use href="#i-settings"/></svg></a>
+
+    <button class="iconbtn theme-toggle" type="button"
+            data-theme-toggle aria-label="Changer de thème">
+      <svg class="icon icon-sun"><use href="#i-sun"/></svg>
+      <svg class="icon icon-moon"><use href="#i-moon"/></svg>
+    </button>
+  </div>
+</header>

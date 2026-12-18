@@ -1,0 +1,105 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% import 'tools/_schema.html' as sc %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    <b class="fc-card-title">Condensateur de liaison</b>
+    {{ modes([('c', 'Condensateur pour une fréquence'), ('fc', 'Fréquence d\'un condensateur')]) }}
+    <div class="tl-fields tl-fields--2">
+      {{ field('r', 'Impédance d\'entrée de l\'étage suivant', '10k', 'Ω', 'souvent la résistance vers la masse ou vers Vcc/2') }}
+      <span data-when="c">{{ field('fc', 'Fréquence de coupure voulue', '20', 'Hz', 'sous la plus basse fréquence à passer') }}</span>
+      <span data-when="fc" hidden>{{ field('c', 'Condensateur', '1µ', 'F') }}</span>
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Condensateur minimal', 'tl-res--accent') }}
+      {{ res('second', 'Valeur E6 au-dessus') }}
+      {{ res('third', 'Dans ton stock') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <span class="tl-formula">fc = 1 / (2π × R × C)</span>
+    <span class="tl-muted">Le condensateur et l'impédance d'entrée forment un passe-haut : à fc, le signal a déjà perdu 3 dB. Pour garder les graves intacts, place fc nettement sous 20 Hz, ou prends un C plus gros que le minimum. Un condensateur plus gros ne coûte presque rien en audio.</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Laisser passer le signal, bloquer le continu</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Le condensateur de liaison bloque la tension continue entre deux étages ; avec la résistance d\'entrée du suivant, il forme un passe-haut', 320, 140) %}
+        {{ sc.source(40, 70) }}{{ sc.wire('M40 56V40H90M130 40H220M40 84V100') }}{{ sc.gnd(40, 100) }}
+        {{ sc.cap(90, 40) }}{{ sc.lbl(110, 26, 'C', 'accent', 'middle') }}
+        {{ sc.node(180, 40) }}{{ sc.res(180, 40, 90) }}{{ sc.gnd(180, 80) }}{{ sc.lbl(168, 64, 'R', 'small', 'end') }}
+        {{ sc.block(220, 20, 86, 40, 'Étage', 'suivant') }}
+        {{ sc.lbl(180, 124, 'R = impédance d\'entrée', 'small', 'middle') }}
+      {% endcall %}
+      {% call sc.fig('Alimentation simple : un pont filtré place le signal autour de Vcc/2 pour qu\'il puisse monter et descendre ; les condensateurs bloquent ce continu à l\'entrée et à la sortie', 420, 190) %}
+        {{ sc.rail(110, 22, 'Vcc') }}{{ sc.res(110, 22, 90) }}{{ sc.wire('M110 62V72') }}
+        {{ sc.node(110, 72) }}{{ sc.res(110, 72, 90) }}{{ sc.gnd(110, 112) }}{{ sc.lbl(118, 66, 'Vcc/2', 'accent') }}
+        {{ sc.wire('M110 72H60M110 72H180') }}{{ sc.cap(60, 72, 90, pol=True) }}{{ sc.gnd(60, 112) }}
+        {{ sc.res(180, 72, 90) }}{{ sc.wire('M180 112V150') }}{{ sc.node(180, 150) }}
+        {{ sc.pin(20, 150) }}{{ sc.lbl(16, 170, 'entrée', 'small') }}{{ sc.wire('M23 150H40M80 150H220') }}{{ sc.cap(40, 150) }}
+        {{ sc.opamp(220, 138) }}
+        {{ sc.wire('M220 126H210V100H300V138M276 138H320M360 138H384') }}{{ sc.node(300, 138) }}
+        {{ sc.cap(320, 138, 0, pol=True) }}{{ sc.pin(387, 138) }}{{ sc.lbl(387, 124, 'sortie', 'small', 'middle') }}
+        {{ sc.lbl(248, 176, 'suiveur', 'small', 'middle') }}
+      {% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Niveaux et tensions</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Crête et valeur efficace d\'une sinusoïde : la valeur efficace (RMS) vaut la crête divisée par √2, et la crête à crête deux fois la crête', 350, 130) %}
+        <path class="tl-svg__axis" d="M40 65H290"/>
+        <path class="tl-svg__dash" d="M30 25H290M30 36.7H290"/>
+        <path class="tl-svg__wave" d="M40 65C69.1 11.7 90.9 11.7 120 65S170.9 118.3 200 65S250.9 11.7 280 65"/>
+        {{ sc.lbl(296, 29, 'crête', 'small') }}{{ sc.lbl(296, 44, 'RMS', 'accent') }}
+        <path class="tl-svg__dim" d="M160 25V105M156 25h8M156 105h8"/>{{ sc.lbl(168, 120, 'crête à crête', 'small') }}
+      {% endcall %}
+    </div>
+    <div class="fc-table">
+      <div class="fc-tr fc-th"><span>Niveau</span><span>Définition</span><span>Tension efficace</span></div>
+      <div class="fc-tr"><span>Ligne grand public</span><span class="mono">−10 dBV (0 dBV = 1 V)</span><span class="mono">0,316 V</span></div>
+      <div class="fc-tr"><span>Ligne professionnelle</span><span class="mono">+4 dBu (0 dBu = 0,775 V)</span><span class="mono">1,228 V</span></div>
+      <div class="fc-tr"><span>Crête d'une sinusoïde</span><span class="mono">efficace × √2</span><span class="mono">1,228 V → 1,74 V crête</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les masses et le ronflement</h2>
+    <div class="fc-figs">
+      {% call sc.fig('En chaîne, le fort courant de l\'ampli de puissance circule dans la masse du préampli et s\'ajoute au signal ; en étoile, chaque étage revient seul au même point', 440, 160, wide=True) %}
+        {% for x0, title in [(10, 'en chaîne'), (230, 'en étoile')] %}
+        {{ sc.block(x0, 26, 50, 36, 'Alim') }}{{ sc.block(x0 + 64, 26, 66, 36, 'Préampli') }}{{ sc.block(x0 + 144, 26, 56, 36, 'Ampli') }}
+        {{ sc.lbl(x0 + 100, 152, title, 'name', 'middle') }}
+        {% endfor %}
+        <path class="tl-svg__wire" d="M35 62V112H107V62M107 112H182V62"/>
+        <path class="tl-svg__wave2" d="M35 112H107"/>{{ sc.lbl(71, 128, 'courant de l\'ampli', 'warn', 'middle') }}
+        {{ sc.node(330, 118) }}<path class="tl-svg__wire" d="M255 62L330 118M327 62L330 118M402 62L330 118"/>
+        {{ sc.lbl(340, 132, 'point unique', 'small') }}
+      {% endcall %}
+    </div>
+    <div class="fc-cards">
+      <div class="fc-card"><b>Boucle de masse</b><span>Deux appareils reliés entre eux par le câble audio et chacun à la terre forment une boucle qui capte le 50 Hz du secteur : le ronflement. Une seule liaison de masse entre deux appareils, ou un transformateur d'isolement audio.</span></div>
+      <div class="fc-card"><b>Découplage des amplis</b><span>Un 100 nF au plus près des broches d'alimentation de chaque ampli op, plus un condensateur plus gros par carte : sinon, l'étage oscille ou les étages se perturbent entre eux par l'alimentation.</span></div>
+      <div class="fc-card"><b>Pistes sensibles</b><span>Les entrées à haute impédance captent tout : courtes, loin des pistes de puissance, des alimentations à découpage et des quartz, au-dessus d'un plan de masse continu.</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'Électrolytique monté à l\'envers') %}Un condensateur de liaison polarisé doit avoir son + du côté où la tension continue est la plus haute (côté Vcc/2 en alimentation simple). Monté à l'envers, il fuit, chauffe et finit par gonfler. Sans continu des deux côtés, prends un modèle non polarisé (bipolaire).{% endcall %}
+      {% call note('piege', 'Le « ploc » à la mise sous tension') %}En alimentation simple, les condensateurs de liaison se chargent jusqu'à Vcc/2 au démarrage : la sortie saute, et le haut-parleur fait « ploc ». Un relais de temporisation en sortie ou une montée lente de Vcc/2 l'atténuent.{% endcall %}
+      {% call note('astuce', 'Mesurer un niveau') %}Un multimètre en alternatif donne une valeur efficace, mais beaucoup de modèles d'entrée de gamme ne sont précis qu'à basse fréquence (regarde la bande passante dans sa notice) : pour l'audio, un oscilloscope reste le plus sûr.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Définitions dBV (référence 1 V) et dBu (référence 0,775 V), filtre RC : formules standard', ''),
+  ]) }}
+</div>
+{% endblock %}

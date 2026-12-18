@@ -1,0 +1,100 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, dip8, sources %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    {{ modes([('noninv', 'Non inverseur'), ('inv', 'Inverseur')]) }}
+    <div class="tl-fields tl-fields--3">
+      {{ field('g', 'Gain voulu', '10', '×', 'en valeur absolue') }}
+      {{ field('vp', 'Amplitude de sortie', '2', 'V crête') }}
+      <label class="tl-f">Ampli
+        <span class="tl-in"><select data-amp class="fc-select">
+          <option value="0.7e6|0.3">LM358 · 0,7 MHz · 0,3 V/µs</option>
+          <option value="1e6|0.6">MCP6002 · 1 MHz · 0,6 V/µs</option>
+          <option value="3e6|13" selected>TL072 · 3 MHz · 13 V/µs</option>
+        </select></span>
+        <span class="tl-f__hint">produit gain-bande · slew rate (typiques)</span>
+      </label>
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'Meilleur couple Rf / Rg', 'tl-res--accent') }}
+      {{ res('bw', 'Bande passante') }}
+      {{ res('sr', 'Limite du slew rate') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <svg viewBox="0 0 240 150" class="tl-svg" aria-hidden="true" data-when="noninv">
+      <g class="tl-svg__wire"><path d="M10 100h90M60 58h40M80 58v-38h30M150 20h20v55M150 75h70M20 58h10M20 58v12"/></g>
+      <g class="tl-svg__part"><path d="M100 40v70l50 -35z"/><rect x="30" y="50" width="30" height="16"/><rect x="110" y="12" width="40" height="16"/><path d="M12 70h16M15 75h10M18 80h4"/></g>
+      <circle cx="80" cy="58" r="2.5" class="tl-svg__node"/><circle cx="170" cy="75" r="2.5" class="tl-svg__node"/>
+      <text x="104" y="62" class="tl-svg__small">−</text><text x="104" y="104" class="tl-svg__small">+</text>
+      <text x="34" y="44">Rg</text><text x="118" y="44">Rf</text><text x="10" y="94">in</text><text x="198" y="68" class="tl-svg__accent">out</text>
+    </svg>
+    <svg viewBox="0 0 240 150" class="tl-svg" aria-hidden="true" data-when="inv" hidden>
+      <g class="tl-svg__wire"><path d="M10 58h20M60 58h40M80 58v-38h30M150 20h20v55M150 75h70M100 100h-20v20"/></g>
+      <g class="tl-svg__part"><path d="M100 40v70l50 -35z"/><rect x="30" y="50" width="30" height="16"/><rect x="110" y="12" width="40" height="16"/><path d="M72 120h16M75 125h10M78 130h4"/></g>
+      <circle cx="80" cy="58" r="2.5" class="tl-svg__node"/><circle cx="170" cy="75" r="2.5" class="tl-svg__node"/>
+      <text x="104" y="62" class="tl-svg__small">−</text><text x="104" y="104" class="tl-svg__small">+</text>
+      <text x="34" y="44">Rg</text><text x="118" y="44">Rf</text><text x="10" y="50">in</text><text x="198" y="68" class="tl-svg__accent">out</text>
+    </svg>
+    <span class="tl-formula" data-when="noninv">G = 1 + Rf / Rg</span>
+    <span class="tl-formula" data-when="inv" hidden>G = − Rf / Rg</span>
+    <span class="tl-muted">Bande passante ≈ produit gain-bande / (1 + Rf/Rg). À grande amplitude, c'est le slew rate qui limite : f max = SR / (2π × V crête).</span>
+  </div>
+</div>
+
+<div class="tl-card tl-card--flush">
+  <div class="tl-card__head"><b>Avec ce que tu as en stock</b><span class="tl-muted" data-stock-note>les 5 couples les plus proches</span></div>
+  <div class="tl-row tl-row--pairs tl-row--head"><span>Rf</span><span>Rg</span><span>Gain obtenu</span><span>Écart</span></div>
+  <div data-pairs><p class="tl-empty">Chargement du stock…</p></div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Les montages à connaître</h2>
+    <div class="fc-cards">
+      <div class="fc-card"><b>Suiveur</b>{{ formula('Vout = Vin') }}<span>Sortie reliée à l'entrée −. Impédance d'entrée très grande, sortie basse impédance : pour « isoler » un diviseur ou un capteur.</span></div>
+      <div class="fc-card"><b>Non inverseur</b>{{ formula('G = 1 + Rf / Rg') }}<span>Gain ≥ 1, impédance d'entrée très grande. Le montage par défaut pour amplifier un capteur.</span></div>
+      <div class="fc-card"><b>Inverseur</b>{{ formula('G = − Rf / Rg') }}<span>Gain réglable même sous 1, mais l'impédance d'entrée vaut Rg.</span></div>
+      <div class="fc-card"><b>Sommateur inverseur</b>{{ formula('Vout = − Rf × (V1/R1 + V2/R2 + …)') }}<span>Mélangeur audio, conversion numérique-analogique simple.</span></div>
+      <div class="fc-card"><b>Différentiel</b>{{ formula('Vout = (R2/R1) × (V2 − V1)') }}<span>Avec deux paires R1/R2 identiques. Mesure de courant sur shunt. Les résistances doivent être appairées (1 % ou mieux).</span></div>
+      <div class="fc-card"><b>Intégrateur</b>{{ formula('Vout = − (1 / RC) ∫ Vin dt') }}<span>Un condensateur à la place de Rf. Ajoute une grande résistance en parallèle sur C, sinon la sortie dérive jusqu'au rail.</span></div>
+      <div class="fc-card"><b>Comparateur à hystérésis (trigger de Schmitt)</b>{{ formula('écart des seuils = ΔVsortie × R1 / (R1 + R2)') }}<span>Signal sur l'entrée −, R2 de la sortie vers l'entrée +, R1 de l'entrée + vers la référence. Deux seuils distincts : plus de rebonds quand le signal hésite autour du seuil.</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Trois amplis courants</h2>
+    <div class="fc-grid">
+      {{ dip8('Double AOP (LM358, TL072, MCP6002)', ['OUT A', 'IN− A', 'IN+ A', 'V−', 'IN+ B', 'IN− B', 'OUT B', 'V+']) }}
+      <div class="fc-table fc-table--4">
+        <div class="fc-tr fc-th"><span></span><span>LM358</span><span>TL072</span><span>MCP6002</span></div>
+        <div class="fc-tr"><span>Alimentation</span><span>simple, jusqu'à 30 V</span><span>symétrique, ±15 V typ. (±18 V max)</span><span class="mono">1,8 à 6 V</span></div>
+        <div class="fc-tr"><span>Gain × bande</span><span class="mono">0,7 MHz</span><span class="mono">3 MHz</span><span class="mono">1 MHz</span></div>
+        <div class="fc-tr"><span>Slew rate</span><span class="mono">0,3 V/µs</span><span class="mono">13 V/µs</span><span class="mono">0,6 V/µs</span></div>
+        <div class="fc-tr"><span>Entrées</span><span>de V− à V+ − 1,5 V</span><span>montent jusqu'à V+, pas jusqu'à V−</span><span>rail à rail</span></div>
+        <div class="fc-tr"><span>Sortie</span><span>descend près de V−, reste ≥ 1,5 V sous V+ (5 V, 2 kΩ)</span><span>≈ ±13,5 V sous ±15 V</span><span>rail à rail (≈ 25 mV des rails)</span></div>
+        <div class="fc-tr"><span>Pour quoi</span><span>capteurs lents en alim simple</span><span>audio en ±12 / ±15 V</span><span>3,3 V et 5 V, sur batterie</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'Alimentation simple : polariser à mi-tension') %}Avec un seul rail (0 / 5 V), un signal alternatif doit être centré sur VCC/2 (pont diviseur + condensateur de liaison), et l'ampli doit accepter des entrées proches de la masse. Le TL072 n'est pas fait pour ça.{% endcall %}
+      {% call note('piege', 'Le gain coûte de la bande passante') %}Un LM358 à 0,7 MHz monté en gain 100 ne passe plus qu'environ 7 kHz. Pour beaucoup de gain sur un signal rapide, répartis-le sur deux étages ou prends un ampli plus rapide.{% endcall %}
+      {% call note('piege', 'Ne laisse pas un ampli inutilisé en l\'air') %}Dans un boîtier double ou quadruple, monte l'ampli inutilisé en suiveur avec l'entrée + à une tension comprise dans sa plage (VCC/2 par exemple). Flottant, il peut osciller et chauffer.{% endcall %}
+      {% call note('astuce', 'Comparer vite : prends un comparateur') %}Un AOP peut servir de comparateur, mais il sort lentement de saturation. Un vrai comparateur (LM393, sortie à collecteur ouvert : prévois la résistance de tirage) bascule bien plus vite.{% endcall %}
+      {% call note('info', 'Charge capacitive') %}Un câble ou un condensateur directement sur la sortie peut faire osciller l'ampli. Une petite résistance série (quelques dizaines d'ohms) en sortie règle souvent le problème.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Texas Instruments LM358 — GBW 0,7 MHz, slew rate 0,3 V/µs, plage d\'entrée, excursion de sortie', 'https://www.ti.com/document-viewer/LM258/datasheet/GUID-AD1F5FAE-93C0-4AC8-940F-399939CA4CCD'),
+    ('Diodes Inc. TL072 — 3 MHz, 13 V/µs, ±18 V max, brochage du double AOP', 'https://diodes.com/datasheet/download/TL072.pdf'),
+    ('Microchip MCP6002 — 1,8–6 V, 1 MHz, 0,6 V/µs, rail à rail (résumé de la fiche DS20001733)', 'https://wiki.adom.inc/ray/mcp6002'),
+  ]) }}
+</div>
+{% endblock %}

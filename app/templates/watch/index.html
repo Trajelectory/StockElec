@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Veille des prix · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+{% macro money(v, cur) %}{{ fmt_price(v, cur) }}{% endmacro %}
+
+{% block content %}
+<div class="wt" data-wt data-detail-url="{{ url_for('watch.detail', cid=0) }}" data-run-url="{{ url_for('watch.run') }}"
+     data-status-url="{{ url_for('watch.status') }}" data-seen-url="{{ url_for('watch.seen') }}"
+     data-ignore-url="{{ url_for('watch.ignore', cid=0) }}" data-settings-url="{{ url_for('watch.save_settings') }}"
+     data-threshold="{{ threshold }}" data-running="{{ '1' if state.running else '' }}">
+
+  <div class="wt-head">
+    <div>
+      <h1 class="wt-title">Veille des prix</h1>
+      <span class="wt-sub">
+        {%- if cfg.last %}Dernière vérification le <b>{{ cfg.last[8:10] }}/{{ cfg.last[5:7] }} à {{ cfg.last[11:13]|int }} h {{ cfg.last[14:16] }}</b>{% if cfg.last_summary %} · {{ cfg.last_summary }}{% endif %}
+        {%- else %}Pas encore de vérification : lance la première, elle prend quelques minutes.{% endif %}</span>
+    </div>
+    <div class="wt-head__acts">
+      <span class="wt-muted" data-sched>{% if cfg.enabled %}Chaque nuit à {{ cfg.hour }} h · alerte au-delà de ±{{ threshold }} %{% else %}Vérification automatique désactivée{% endif %}</span>
+      <button type="button" class="btn btn--ghost" data-settings-toggle><svg class="icon"><use href="#i-settings"/></svg> Réglages</button>
+      <button type="button" class="btn" data-run><svg class="icon"><use href="#i-refresh"/></svg> <span>Vérifier maintenant</span></button>
+    </div>
+  </div>
+
+  <div class="wt-card wt-settings" data-settings hidden>
+    <label class="wt-check"><input type="checkbox" data-set="enabled" {{ 'checked' if cfg.enabled }}> Vérifier automatiquement</label>
+    <label class="wt-f">chaque nuit à <select data-set="hour">{% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if h == cfg.hour }}>{{ h }} h</option>{% endfor %}</select></label>
+    <label class="wt-f">alerte au-delà de ± <input type="number" min="1" max="90" value="{{ threshold }}" data-set="threshold" class="mono"> %</label>
+    <span class="wt-muted">StockElec doit être allumé à cette heure-là. S'il était éteint, la vérification se fait au démarrage suivant (plus de 24 h sans relevé).</span>
+    <span class="wt-muted" data-settings-msg></span>
+  </div>
+
+  <div class="wt-progress" data-progress hidden><span class="wt-bar"><i data-progress-bar></i></span><span class="wt-muted mono" data-progress-txt></span></div>
+
+  {# ───────── Tuiles ───────── #}
+  <div class="wt-tiles">
+    <div class="wt-tile">
+      <span class="wt-lbl">Valeur du stock</span>
+      <span class="wt-tile__num"><b class="mono">{{ '{:,.0f}'.format(tiles.value).replace(',', ' ') }} {{ tiles.currency }}</b>
+        {% if tiles.value_var %}<span class="wt-pill wt-pill--{{ 'up' if tiles.value_var > 0 else 'down' }}">{{ ('%+.1f'|format(tiles.value_var * 100)).replace('.', ',') }} % sur 30 j</span>{% endif %}</span>
+      <svg class="wt-tile__spark" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true" data-value-spark="{{ tiles.series|tojson|forceescape }}"></svg>
+      <span class="wt-muted">aux prix du jour, ce que te coûterait ton stock racheté aujourd'hui</span>
+    </div>
+    <div class="wt-tile {{ 'wt-tile--warn' if tiles.order }}">
+      <span class="wt-lbl">À commander maintenant</span>
+      <span class="wt-tile__num"><b>{{ tiles.order }}</b><span class="wt-muted">composant{{ 's' if tiles.order > 1 }}</span></span>
+      <span class="wt-muted">stock bas chez toi et qui se raréfie chez le fournisseur</span>
+    </div>
+    <div class="wt-tile">
+      <span class="wt-lbl">Variations sur 30 jours</span>
+      <span class="wt-tile__num"><b class="wt-up">{{ tiles.up }}</b><span class="wt-muted">↑</span><b class="wt-down">{{ tiles.down }}</b><span class="wt-muted">↓</span></span>
+      <span class="wt-muted">au-delà de ±{{ threshold }} % · {{ tiles.stable }} stable{{ 's' if tiles.stable > 1 }}</span>
+    </div>
+    <div class="wt-tile {{ 'wt-tile--danger' if tiles.eol }}">
+      <span class="wt-lbl">Fin de vie</span>
+      <span class="wt-tile__num"><b>{{ tiles.eol }}</b><span class="wt-muted">{% if tiles.eol_used %}dont {{ tiles.eol_used }} dans un projet en cours{% else %}composant{{ 's' if tiles.eol > 1 }}{% endif %}</span></span>
+      <span class="wt-muted">statut fabricant lu chez Mouser, DigiKey ou TME quand leurs clés sont configurées</span>
+    </div>
+  </div>
+
+  <div class="wt-layout">
+    <section class="wt-main">
+      {# ───────── Alertes ───────── #}
+      <div class="wt-card wt-card--flush">
+        <div class="wt-card__head"><b>Alertes</b><span class="wt-muted">seulement ce qui touche tes projets ou ton réappro, sur 30 jours</span>
+          {% if unseen %}<button type="button" class="wt-link wt-card__act" data-seen-all>tout marquer comme vu</button>{% endif %}</div>
+        {% for a in alerts %}
+        <div class="wt-alert {{ 'is-seen' if a.seen }}" data-alert="{{ a.id }}" data-pick="{{ a.cid }}">
+          <span class="wt-alert__ico wt-tone--{{ a.tone }}">{{ a.ico }}</span>
+          <span class="wt-alert__txt">
+            <span class="wt-alert__title"><b>{{ a.title }} · {{ a.name }}</b><span class="mono wt-muted">{{ a.ref }}</span><span class="wt-muted">{{ a.date }}</span></span>
+            <span class="wt-muted">{{ a.text }}</span>
+          </span>
+          <a class="btn btn--ghost btn--sm" href="{{ a.action[1] }}">{{ a.action[0] }}</a>
+        </div>
+        {% else %}
+        <p class="wt-empty">Aucune alerte : rien d'inquiétant sur les pièces de tes projets ni sur ton réappro.</p>
+        {% endfor %}
+      </div>
+
+      {# ───────── Variations ───────── #}
+      <div class="wt-card wt-card--flush">
+        <div class="wt-card__head wt-card__head--bar">
+          <b>Variations</b>
+          <span class="wt-chips">
+            <button type="button" class="wt-chip is-on" data-filter="all">Tout <b>{{ rows|length }}</b></button>
+            <button type="button" class="wt-chip" data-filter="up">Hausses <b>{{ tiles.up }}</b></button>
+            <button type="button" class="wt-chip" data-filter="down">Baisses <b>{{ tiles.down }}</b></button>
+            <button type="button" class="wt-chip" data-filter="proj">Dans un projet <b>{{ rows|selectattr('projects')|list|length }}</b></button>
+          </span>
+          <label class="wt-search"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Filtrer…" data-q aria-label="Filtrer les composants"></label>
+        </div>
+        <div class="wt-row wt-row--head"><span>Composant</span><span>Prix unitaire</span><span>30 jours</span><span>Courbe</span><span class="ta-r">Stock LCSC</span></div>
+        <div data-rows>
+          {% for r in rows %}
+          {% set pct = r.var * 100 %}
+          <button type="button" class="wt-row" data-row="{{ r.id }}" data-var="{{ '%.4f'|format(r.var) }}" data-proj="{{ '1' if r.projects }}"
+                  data-search="{{ (r.name ~ ' ' ~ r.ref ~ ' ' ~ r.mpn)|lower }}" data-spark="{{ r.spark|tojson|forceescape }}">
+            <span class="wt-row__name"><span>{{ r.name }}</span>
+              <span class="wt-row__sub"><span class="mono">{{ r.ref }}</span>{% for p in r.projects[:2] %}<span class="wt-proj">{{ p.name }}</span>{% endfor %}{% if r.lifecycle %}<span class="wt-pill wt-pill--up">{{ r.lifecycle }}</span>{% endif %}</span></span>
+            <span class="mono wt-row__price">{% if r.before != r.price %}<s>{{ money(r.before, '') }}</s> {% endif %}{{ money(r.price, r.currency) }}</span>
+            <span>{% if pct|abs >= 0.5 %}<span class="wt-pill wt-pill--{{ 'up' if pct > 0 else 'down' }}{{ ' is-faint' if pct|abs < threshold }}">{{ '%+.0f'|format(pct) }} %</span>{% else %}<span class="wt-muted">stable</span>{% endif %}</span>
+            <svg class="wt-spark {{ 'is-up' if pct > 0 else 'is-down' if pct < 0 else '' }}" viewBox="0 0 100 26" aria-hidden="true"></svg>
+            <span class="mono ta-r {{ 'wt-up' if r.stock == 0 else 'wt-warn' if r.stock is not none and r.stock < 500 }}">{{ 'rupture' if r.stock == 0 else ('{:,}'.format(r.stock).replace(',', ' ') if r.stock is not none else '—') }}</span>
+          </button>
+          {% else %}
+          <p class="wt-empty">Aucun relevé pour l'instant. Les composants qui ont une réf. LCSC (ou Mouser, DigiKey, TME avec une clé API) seront suivis dès la première vérification.</p>
+          {% endfor %}
+        </div>
+        <p class="wt-empty" data-none hidden>Aucun composant ne correspond.</p>
+      </div>
+    </section>
+
+    {# ───────── Détail ───────── #}
+    <aside class="wt-card wt-detail" data-detail>
+      <p class="wt-muted">Choisis un composant pour voir sa courbe de prix.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

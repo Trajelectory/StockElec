@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}{{ app_name }}{% endblock %}
+{% block content %}
+{% from 'partials/_project.html' import meter, cover %}
+{# Accueil : ce qui t'attend. Chaque bloc n'apparaît que s'il a quelque chose à montrer. #}
+<div class="hm">
+  <div class="hm-top">
+    <div class="hm-top__search">
+      <p class="hm-hello">{{ hello }}{% if todo %} · {{ todo|length }} chose{{ 's' if todo|length > 1 }} t'attend{{ 'ent' if todo|length > 1 }}{% endif %}</p>
+      <form class="home-search" method="get" action="{{ url_for('stock.index') }}" autocomplete="off"
+            data-home-search data-api="{{ url_for('home.api_search') }}">
+        <svg class="home-search__icon icon"><use href="#i-search"/></svg>
+        <input class="home-search__input" type="text" name="q" autofocus data-home-input
+               placeholder="Composant, référence, projet ou case (10k 0805, C25804, A3)…">
+        <kbd class="home-search__kbd" data-home-kbd>/</kbd>
+        <div class="home-search__spin" data-home-spin hidden></div>
+        <div class="home-search__dd" data-home-dd hidden></div>
+      </form>
+    </div>
+    <nav class="hm-quick" aria-label="Actions rapides">
+      <a class="btn hm-quick__btn" href="{{ url_for('enrichment.add') }}"><svg class="icon"><use href="#i-plus"/></svg> Ajouter</a>
+      <a class="btn btn--ghost hm-quick__btn" href="{{ url_for('import_bom.index') }}"><svg class="icon"><use href="#i-upload"/></svg> Importer<span class="hm-quick__more"> une BOM</span></a>
+      <a class="btn btn--ghost hm-quick__btn" href="{{ url_for('labels.index') }}"><svg class="icon"><use href="#i-tag"/></svg> Étiquettes</a>
+    </nav>
+  </div>
+
+  <div class="hm-grid">
+    <div class="hm-col">
+      {% if assemblies %}{% set a = assemblies[0] %}
+      <section>
+        <h2 class="hm-h">Reprendre <span>là où tu t'es arrêté</span>{% if assemblies|length > 1 %}<span class="hm-h__more">+ {{ assemblies|length - 1 }} autre{{ 's' if assemblies|length > 2 }} assemblage{{ 's' if assemblies|length > 2 }}</span>{% endif %}</h2>
+        <a class="hm-resume" href="{{ url_for('assembly.page', project_id=a.project_id) }}">
+          <span class="hm-ring" style="--p: {{ a.pct }}"><span class="mono">{{ a.done }}/{{ a.total }}</span></span>
+          <span class="hm-resume__txt">
+            <b>{{ a.name }}{% if a.revision %} <span class="mono hm-rev">{{ a.revision }}</span>{% endif %} · assemblage de {{ a.boards }} carte{{ 's' if a.boards > 1 }}</b>
+            <span class="hm-resume__sub">{% if a.next %}Prochaine pièce : <b class="mono">{{ a.next }}</b> · {% endif %}{{ a.pct }} % soudé{% if a.minutes %} · {{ a.minutes // 60 }} h {{ '%02d'|format(a.minutes % 60) }} de chrono{% endif %}</span>
+            <span class="hm-steps">{% for s in a.steps %}<i class="{{ 'is-' + s.state if s.state }}">{% if s.state == 'done' %}✓ {% endif %}{{ s.label }}</i>{% endfor %}</span>
+          </span>
+          <span class="btn hm-resume__go">Reprendre <svg class="icon"><use href="#i-chevron-right"/></svg></span>
+        </a>
+      </section>
+      {% endif %}
+
+      <section>
+        <h2 class="hm-h">Projets en cours{% if projects %} <span class="mono">{{ projects|length }}</span>{% endif %}<a href="{{ url_for('projects.index') }}">Tous les projets</a></h2>
+        {% if projects %}
+        <div class="hm-projs">
+          {% for r in projects %}{% set p = r.p %}{% set m = r.m %}
+          <a class="hm-pj" href="{{ url_for('projects.detail', project_id=p['id']) }}">
+            <span class="hm-pj__cover">{{ cover(r) }}</span>
+            <span class="hm-pj__name"><b>{{ p['name'] }}</b>{% if p['revision'] %}<span class="mono hm-rev">{{ p['revision'] }}</span>{% endif %}</span>
+            <span class="hm-pj__st"><span class="hm-status" style="--st: {{ r.color }}"><i></i>{{ r.status }}</span>{% if p['reserve'] %}<span>stock réservé</span>{% endif %}</span>
+            {% if m.lines %}{{ meter(m) }}
+            <span class="hm-pj__foot"><span><b class="mono {{ 'is-ok' if m.buildable else 'is-bad' }}">{{ m.buildable }}</b> réalisable{{ 's' if m.buildable > 1 }}</span>
+              <span>{% if m.missing %}{{ m.missing|length }} manque{{ 'nt' if m.missing|length > 1 }}{% else %}tout est en stock{% endif %}</span></span>
+            {% else %}<span class="hm-pj__foot"><span>Pas encore de BOM</span></span>{% endif %}
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <a class="hm-empty" href="{{ url_for('projects.new') }}"><svg class="icon"><use href="#i-board"/></svg><span><b>Aucun projet en cours</b>Crée un projet ou passe une idée « en cours » pour la retrouver ici.</span></a>
+        {% endif %}
+      </section>
+
+      {% if activity %}
+      <section>
+        <h2 class="hm-h">Activité <span>14 derniers jours</span></h2>
+        <div class="hm-feed">
+          {% for e in activity %}
+          <a class="hm-f" href="{{ url_for('stock.detail', component_id=e.cid) }}">
+            <time>{{ e.when }}</time>
+            <span class="hm-f__q mono is-{{ e.inout }}">{{ e.sign }}{{ e.qty }}</span>
+            <span class="hm-f__what"><b>{{ e.what }}</b>{% if e.note %} · {{ e.note }}{% endif %}</span>
+            <span class="hm-f__where mono">{{ e.where or 'sans case' }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+
+    <div class="hm-col">
+      <section>
+        <h2 class="hm-h">À faire</h2>
+        {% if todo %}
+        <div class="hm-list">
+          {% for t in todo %}
+          <a class="hm-t{{ ' hm-t--' + t.tone if t.tone }}" href="{{ t.url }}">
+            <span class="hm-t__ico"><svg class="icon"><use href="#i-{{ t.icon }}"/></svg></span>
+            <span class="hm-t__txt"><b>{{ t.title }}</b><span>{{ t.sub }}</span></span>
+            <span class="hm-t__act">{{ t.act }} →</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="hm-empty hm-empty--calm"><svg class="icon"><use href="#i-check-circle"/></svg><span><b>Rien en attente</b>Pas de colis à réceptionner, rien sur l'établi, tout est rangé.</span></div>
+        {% endif %}
+      </section>
+
+      {% if on_the_way %}
+      <section>
+        <h2 class="hm-h">En route<a href="{{ url_for('orders.index') }}">Commandes</a></h2>
+        <div class="hm-list">
+          {% for o in on_the_way %}
+          <a class="hm-t" href="{{ o.url }}">
+            <span class="hm-t__ico hm-t__ico--vendor" style="--v: {{ o.vendor.color }}">{{ o.vendor.name[:1] }}</span>
+            <span class="hm-t__txt"><b>{{ o.vendor.name }} · {{ o.what }}</b><span>{{ o.status }} · {{ o.eta_lbl }} {{ o.eta if o.eta != '—' }}</span></span>
+            <span class="hm-t__act">Voir →</span>
+          </a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if watch %}
+      <section>
+        <h2 class="hm-h">Veille <span>prix</span><a href="{{ url_for('watch.index') }}">Tout voir</a></h2>
+        <div class="hm-list">
+          {% for w in watch %}
+          <a class="hm-t hm-t--ok" href="{{ url_for('stock.detail', component_id=w.component_id) }}">
+            <span class="hm-t__ico"><svg class="icon"><use href="#i-euro"/></svg></span>
+            <span class="hm-t__txt"><b>{{ w.description }}</b><span>{{ w.message }} · tu en as {{ w.quantity }}</span></span>
+            <span class="hm-t__act">Voir →</span>
+          </a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <a class="hm-stats" href="{{ url_for('stock.index') }}">
+        <span><b class="mono">{{ stats.refs }}</b>référence{{ 's' if stats.refs > 1 }}</span>
+        <span><b class="mono">{{ '{:,}'.format(stats.pieces).replace(',', ' ') }}</b>pièce{{ 's' if stats.pieces > 1 }}</span>
+        <span><b class="mono">{{ '{:,.0f}'.format(stats.value).replace(',', ' ') }} €</b>en stock</span>
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

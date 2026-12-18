@@ -1,0 +1,392 @@
+{% extends 'base.html' %}
+{% block title %}Réglages · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% macro saved(key) -%}<span class="set-msg" data-msg-for="{{ key }}" aria-live="polite"></span>{%- endmacro %}
+{% macro browse(key) -%}{% if folder_dialog %}<button type="button" class="btn btn--ghost" data-browse="{{ key }}">Parcourir…</button>{% endif %}{%- endmacro %}
+
+{% block content %}
+{% set n_active = services | selectattr('active') | list | length %}
+{% set empty_cats = cats | selectattr('n', 'equalto', 0) | list %}
+<div class="set" data-set>
+
+  {# ───────── Menu ───────── #}
+  <aside class="set-nav" aria-label="Sections des réglages">
+    <span class="set-nav__title">Réglages</span>
+    {% set enr_badge = enr.n_to_enrich + enr.n_no_easyeda + enr.n_crossref %}
+    {% for key, ico, label, badge, tone, sep in [
+        ('home', '🏠', "Vue d'ensemble", '', '', False),
+        ('general', '⚙️', 'Général', '!' if url_check[0] != 'ok' else '', 'warn', False),
+        ('integ', '🔌', 'Intégrations', n_active ~ '/' ~ services|length, 'ok' if n_active else 'off', False),
+        ('data', '🧩', 'Données des composants', enr_badge or '', 'warn', False),
+        ('kicad', '📐', 'KiCad', kc.missing or '', 'off', False),
+        ('labels', '🏷️', 'Étiquettes', '', '', False),
+        ('cats', '🗂️', 'Catégories', '', '', False),
+        ('obs', '🎥', 'Widgets OBS', '', '', True),
+        ('backup', '💾', 'Sauvegarde et maintenance', '' if backup_last or backup_auto else '!', 'warn', True)] %}
+    {% if sep %}<span class="set-nav__sep"></span>{% endif %}
+    <a class="set-nav__item" href="#{{ key }}" data-tab="{{ key }}"><span class="set-nav__ico">{{ ico }}</span><span>{{ label }}</span>{% if badge %}<span class="set-pill set-pill--{{ tone }}">{{ badge }}</span>{% endif %}</a>
+    {% endfor %}
+    <p class="set-nav__hint">Chaque réglage s'enregistre dès que tu le modifies.</p>
+  </aside>
+
+  <div class="set-main">
+
+    {# ═════════ Vue d'ensemble ═════════ #}
+    <section class="set-sec" data-sec="home">
+      <div class="set-head"><h1>Vue d'ensemble</h1><p>L'état de ton installation, et ce qui mérite cinq minutes.</p></div>
+      <div class="set-tiles">
+        <a class="set-tile" href="#integ" data-tab-link="integ">
+          <span class="set-tile__top"><span class="set-lbl">Intégrations</span><span class="set-pill set-pill--{{ 'ok' if n_active else 'off' }}">{{ n_active }} / {{ services|length }} actives</span></span>
+          <span class="set-tile__chips">{% for s in services %}<span class="set-pill set-pill--{{ 'ok' if s.active else 'off' }}">{{ '✓ ' if s.active }}{{ s.name }}</span>{% endfor %}</span>
+          <span class="set-tile__more">LCSC fonctionne sans clé.</span>
+        </a>
+        <a class="set-tile" href="#data" data-tab-link="data">
+          <span class="set-tile__top"><span class="set-lbl">Données à compléter</span><span class="set-pill set-pill--{{ 'warn' if enr_badge else 'ok' }}">{{ (enr_badge ~ ' à faire') if enr_badge else 'à jour' }}</span></span>
+          <span>{{ enr.n_to_enrich }} fiche{{ 's' if enr.n_to_enrich > 1 }} sans image ou datasheet · {{ enr.n_crossref }} sans réf. chez un fournisseur à clé</span>
+          <span class="set-bar"><i style="width: {{ n_complete_pct }}%"></i></span>
+          <span class="set-tile__more">{{ n_complete_pct }} % du stock est complet</span>
+        </a>
+        <a class="set-tile" href="#kicad" data-tab-link="kicad">
+          <span class="set-tile__top"><span class="set-lbl">Bibliothèque KiCad</span><span class="set-pill set-pill--off" data-kicad-version>…</span></span>
+          <span><b class="mono">{{ kc.done }}</b> / {{ kc.total }} composants générés</span>
+          <span class="set-bar set-bar--ic"><i style="width: {{ (100 * kc.done / kc.total) | round | int if kc.total else 0 }}%"></i></span>
+          <span class="set-tile__more">{{ (kc.missing ~ ' à générer') if kc.missing else 'Tout est généré.' }}</span>
+        </a>
+        <a class="set-tile" href="#backup" data-tab-link="backup">
+          <span class="set-tile__top"><span class="set-lbl">Sauvegarde</span><span class="set-pill set-pill--{{ 'ok' if backup_last or backup_auto else 'warn' }}">{{ backup_last_txt or ('automatique' if backup_auto else 'jamais faite') }}</span></span>
+          <span>Base <b class="mono">{{ db_size }}</b> · images et fichiers <b class="mono">{{ files_size }}</b></span>
+          <span class="set-tile__more">{{ 'Copie automatique chaque jour au démarrage.' if backup_auto else ('Aucune sauvegarde : un disque qui lâche et tout est perdu.' if not backup_last else 'Pense à en refaire une de temps en temps.') }}</span>
+        </a>
+        <a class="set-tile" href="#general" data-tab-link="general">
+          <span class="set-tile__top"><span class="set-lbl">Accès depuis le téléphone</span><span class="set-pill set-pill--{{ url_check[0] if url_check[0] != 'err' else 'warn' }}">{{ 'configuré' if url_check[0] == 'ok' else 'à régler' }}</span></span>
+          <span class="mono">{{ base_url or 'pas d\'adresse' }}</span>
+          <span class="set-tile__more">{{ url_check[1] }}</span>
+        </a>
+        <a class="set-tile" href="#cats" data-tab-link="cats">
+          <span class="set-tile__top"><span class="set-lbl">Catégories</span><span class="set-pill set-pill--off">{{ cats|length }}</span></span>
+          <span class="set-swatches">{% for c in cats if c.depth == 0 %}{% if loop.index <= 12 %}<i style="background: {{ c.color }}"></i>{% endif %}{% endfor %}</span>
+          <span class="set-tile__more">{{ (empty_cats|length ~ ' catégorie' ~ ('s' if empty_cats|length > 1 else '') ~ ' vide' ~ ('s' if empty_cats|length > 1 else '') ~ ' à faire disparaître') if empty_cats else 'Aucune catégorie vide.' }}</span>
+        </a>
+      </div>
+      <div class="set-card set-diag">
+        <span class="set-diag__ico">ℹ️</span>
+        <pre class="mono" data-diag>{{ diagnostic }}</pre>
+        <button type="button" class="btn btn--ghost btn--sm" data-copy-diag>Copier le diagnostic</button>
+      </div>
+    </section>
+
+    {# ═════════ Général ═════════ #}
+    <section class="set-sec" data-sec="general" hidden>
+      <div class="set-head"><h1>Général</h1><p>L'adresse de l'appli sur ton réseau, le rangement lumineux et les outils externes.</p></div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Accès depuis le téléphone</h2></div>
+        <div class="set-field">
+          <div class="set-field__lbl"><b>Adresse de StockElec</b><span>Encodée dans les QR des étiquettes. Mets l'adresse IP du PC sur ton réseau, pas « localhost ».</span></div>
+          <div class="set-field__in set-url">
+            <div class="set-url__main">
+              <input class="cfg-input mono" data-field="base_url" value="{{ base_url }}" placeholder="http://192.168.1.50:5000" aria-label="Adresse de StockElec">
+              <span class="set-msg is-{{ url_check[0] }}" data-msg-for="base_url">{{ url_check[1] }}</span>
+              {% if detected_url and detected_url != base_url %}<button type="button" class="btn btn--ghost btn--sm" data-set-value="base_url" data-value="{{ detected_url }}">Utiliser l'adresse détectée : {{ detected_url }}</button>{% endif %}
+            </div>
+            <figure class="set-qr"><img src="{{ url_for('settings.qr_preview') }}" alt="QR de test" data-qr><figcaption>Scanne pour tester</figcaption></figure>
+          </div>
+        </div>
+      </div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Rangement lumineux</h2>{% if not leds.enabled %}<span class="set-pill set-pill--off">aucun meuble équipé</span>{% endif %}</div>
+        <div class="set-field">
+          <div class="set-field__lbl"><b>Luminosité</b><span>Pour tous les meubles, façades et bacs. Les LED allumées changent tout de suite.</span></div>
+          <div class="set-field__in">
+            <span class="set-row set-range">
+              <input type="range" data-field="led_bri" data-range-out="led_bri" min="{{ leds.bri_min }}" max="{{ leds.bri_max }}" step="1" value="{{ leds.bri }}" aria-label="Luminosité des LED" aria-valuetext="{{ leds.bri }} %">
+              <output class="set-range__val mono" data-out-for="led_bri">{{ leds.bri }} %</output>
+            </span>
+            {{ saved('led_bri') }}
+            <span class="set-hint">50 % suffit en général. Plus haut, la consommation grimpe vite (le blanc à 100 % est le cas le plus gourmand) : vérifie que l'alimentation 5 V suit.</span>
+          </div>
+        </div>
+        <div class="set-field">
+          <div class="set-field__lbl"><b>LED par façade</b><span>Les LED d'une façade s'allument ensemble.</span></div>
+          <div class="set-field__in">
+            <select class="cfg-input set-num" data-field="led_facade_n" aria-label="Nombre de LED par façade">
+              {% for n in range(1, leds.nf_max + 1) %}<option value="{{ n }}" {{ 'selected' if n == leds.nf }}>{{ n }}</option>{% endfor %}
+            </select>
+            {{ saved('led_facade_n') }}
+            <span class="set-hint">1 pour les cartes de façade StockElec (leurs 3 LED ont DIN en parallèle : une seule adresse). Plus pour un bout de ruban, où les LED sont en série.</span>
+          </div>
+        </div>
+      </div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Commande vocale</h2><span class="set-pill set-pill--{{ 'ok' if voix.installe else 'warn' }}">{{ 'faster-whisper installé' if voix.installe else 'faster-whisper absent' }}</span></div>
+        <div class="set-field">
+          <div class="set-field__lbl"><b>Modèle de transcription</b><span>Bouton micro en haut, ou touche V : « StockElec, cherche les WS2812B ». Tout se passe sur ce PC, hors ligne.</span></div>
+          <div class="set-field__in">
+            <select class="cfg-input set-num" data-field="voix_modele" aria-label="Modèle de transcription">
+              {% for k, txt in voix.modeles.items() %}<option value="{{ k }}" {{ 'selected' if k == voix.modele }}>{{ k }} · {{ txt }}</option>{% endfor %}
+            </select>
+            {{ saved('voix_modele') }}
+            <span class="set-hint">{% if not voix.installe %}Installe-le une fois : <span class="mono">pip install faster-whisper</span>, puis relance StockElec. {% endif %}Le modèle se télécharge au premier usage. Le micro n'est autorisé que sur 127.0.0.1 ou en HTTPS.</span>
+          </div>
+        </div>
+      </div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Aperçus des PDF</h2><span class="set-pill set-pill--{{ 'ok' if poppler_ok else 'warn' }}" data-poppler-pill>{{ ('✓ ' if poppler_ok else '') ~ poppler_txt }}</span></div>
+        <div class="set-field">
+          <div class="set-field__lbl"><b>Dossier de poppler</b><span>Programme externe pour les vignettes des schémas PDF joints aux projets.</span></div>
+          <div class="set-field__in">
+            <span class="set-row"><input class="cfg-input mono" data-field="poppler_path" value="{{ poppler_path }}" placeholder="Vide si poppler est dans le PATH" aria-label="Dossier de poppler">{{ browse('poppler_path') }}</span>
+            {{ saved('poppler_path') }}
+            <span class="set-hint">Sous Windows : <a href="https://github.com/oschwartz10612/poppler-windows/releases" target="_blank" rel="noopener">télécharger poppler</a>, décompresser, puis indiquer le dossier qui contient <span class="mono">pdftoppm.exe</span>. Sous Linux / macOS : laisser vide si <span class="mono">poppler-utils</span> est installé.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {# ═════════ Intégrations ═════════ #}
+    <section class="set-sec" data-sec="integ" hidden>
+      <div class="set-head"><h1>Intégrations</h1><p>LCSC ne demande aucune clé. Les clés restent sur ton PC et ne sont jamais réaffichées.</p></div>
+      {% for s in services %}
+      <div class="set-card" data-svc="{{ s.key }}">
+        <div class="set-svc">
+          <span class="set-logo" style="--c: {{ s.color }}">{{ s.short }}</span>
+          <span class="set-svc__txt"><span><b>{{ s.name }}</b><span class="set-pill set-pill--{{ 'ok' if s.active else 'off' }}">{{ '✓ actif' if s.active else 'non configuré' }}</span></span><span class="set-hint">{{ s.desc }}</span></span>
+          <button type="button" class="btn btn--ghost btn--sm" data-svc-toggle aria-expanded="false">{{ 'Modifier' if s.active else 'Configurer' }}</button>
+        </div>
+        <div class="set-svc__body" hidden>
+          {% if s.key == 'tracking' %}
+          <div class="set-keyrow">
+            <span>Service utilisé</span>
+            <select class="cfg-input" data-field="track_provider" aria-label="Service de suivi">
+              {% for val, lbl in [('', 'Automatique (le premier qui a une clé)'), ('17track', '17TRACK'), ('trackingmore', 'TrackingMore')] %}<option value="{{ val }}" {{ 'selected' if s.provider == val }}>{{ lbl }}</option>{% endfor %}
+            </select>
+            <span></span>
+          </div>
+          {% endif %}
+          {% for key, label in s.fields %}
+          <div class="set-keyrow">
+            <span>{{ label }}</span>
+            <input class="cfg-input mono" type="password" data-field="{{ key }}" autocomplete="off" placeholder="{{ '•••••••• (enregistrée, colle une nouvelle clé pour la remplacer)' if s.set[key] else 'Colle ta clé ici' }}" aria-label="{{ label }}">
+            {{ saved(key) }}
+          </div>
+          {% endfor %}
+          <div class="set-svc__foot">
+            <button type="button" class="btn btn--ghost btn--sm" data-test="{{ s.key }}">Tester la connexion</button>
+            <span class="set-msg" data-test-msg>Le test interroge le service avec la clé enregistrée.</span>
+          </div>
+          <span class="set-hint">{{ s.help }} <a href="{{ s.help_url }}" target="_blank" rel="noopener">Où trouver la clé ? ↗</a></span>
+        </div>
+      </div>
+      {% endfor %}
+    </section>
+
+    {# ═════════ Données des composants ═════════ #}
+    <section class="set-sec" data-sec="data" hidden data-enrich-admin>
+      <div class="set-head"><h1>Données des composants</h1><p>Complète en arrière-plan ce qui manque à tes fiches. Tu peux quitter la page, ça continue.</p></div>
+      {% set xref_on = services[0].active or services[1].active %}
+      {% for mode, ico, color, name, desc, left, lbl in [
+          ('lcsc', '🖼️', '#2bb6a8', 'Compléter depuis LCSC', 'Image, datasheet, boîtier et caractéristiques des fiches LCSC qui en manquent.', enr.n_to_enrich, 'fiches à compléter'),
+          ('easyeda', '📐', '#6366f1', 'Aperçus EasyEDA', 'Brochage et empreinte affichés sur les fiches, en attendant les fichiers KiCad.', enr.n_no_easyeda, 'sans aperçu'),
+          ('crossref', '🔗', '#2f9fd0', 'Réf. Mouser, DigiKey, TME', "Cherchées d'après le MPN ; enregistrées seulement si le MPN et le fabricant collent. Une pièce introuvable n'est redemandée qu'au bout de 30 jours.", enr.n_crossref, 'sans réf.')] %}
+      <div class="set-card" data-job="{{ mode }}">
+        <div class="set-job">
+          <span class="set-logo" style="--c: {{ color }}">{{ ico }}</span>
+          <span class="set-svc__txt"><b>{{ name }}</b><span class="set-hint">{{ desc }}</span>
+            {% if mode == 'crossref' and not xref_on %}<span class="set-msg is-warn">Configure d'abord une clé Mouser, DigiKey ou TME (Intégrations).</span>{% endif %}</span>
+          <span class="set-job__num"><b class="mono {{ 'is-warn' if left else 'is-ok' }}">{{ left }}</b><span>{{ lbl }}</span></span>
+          <button type="button" class="btn {{ '' if left else 'btn--ghost' }}" data-enr-start="{{ mode }}" {{ 'disabled' if mode == 'crossref' and not xref_on }}>{{ 'Lancer' if left else 'Relancer' }}</button>
+        </div>
+        <div class="set-progress" data-enr-progress hidden>
+          <span class="set-bar"><i data-enr-fill></i></span>
+          <span class="set-hint mono" data-enr-text>—</span>
+          <div class="set-log mono" data-enr-log></div>
+        </div>
+      </div>
+      {% endfor %}
+    </section>
+
+    {# ═════════ KiCad ═════════ #}
+    <section class="set-sec" data-sec="kicad" hidden data-kicad-admin>
+      <div class="set-head set-head--row"><div><h1>KiCad</h1><p>Symboles, empreintes et modèles 3D de ton stock, prêts dans KiCad.</p></div>
+        <span class="set-head__pills"><span class="set-pill set-pill--off" data-kc-dep>JLC2KiCadLib…</span><span class="set-pill set-pill--off" data-kc-detect>KiCad…</span></span></div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Bibliothèque</h2><span class="set-hint">Relance les trois étapes quand tu as ajouté des composants.</span></div>
+        <div class="set-steps">
+          <div class="set-step {{ 'is-cur' if kc.missing }}">
+            <span class="set-step__top"><i>1</i><b>Générer</b></span>
+            <span class="set-hint">Récupère symboles, empreintes et 3D de chaque réf. LCSC.</span>
+            <span class="set-step__st {{ 'is-warn' if kc.missing else 'is-ok' }}">{{ kc.done }} / {{ kc.total }}{{ (' · ' ~ kc.missing ~ ' à générer') if kc.missing else ' · à jour' }}</span>
+            <label class="set-inline">Délai <select class="cfg-input mono" data-kc-delay><option value="1">1 s</option><option value="2" selected>2 s</option><option value="3">3 s</option><option value="5">5 s</option></select></label>
+            <button type="button" class="btn btn--sm {{ '' if kc.missing else 'btn--ghost' }}" data-kc-generate>Générer</button>
+          </div>
+          <div class="set-step">
+            <span class="set-step__top"><i>2</i><b>Fusionner</b></span>
+            <span class="set-hint">Regroupe les fichiers en une librairie par catégorie.</span>
+            <label class="set-inline"><input type="checkbox" data-kc-skip checked> Ne pas écraser l'existant</label>
+            <button type="button" class="btn btn--ghost btn--sm" data-kc-merge>Fusionner</button>
+            <span class="set-msg" data-kc-merge-result hidden></span>
+          </div>
+          <div class="set-step">
+            <span class="set-step__top"><i>3</i><b>Exporter</b></span>
+            <span class="set-hint">Déclare les librairies dans KiCad (sym-lib-table, fp-lib-table).</span>
+            <button type="button" class="btn btn--ghost btn--sm" data-kc-register>Enregistrer dans KiCad</button>
+            <span class="set-msg" data-kc-register-result hidden></span>
+          </div>
+        </div>
+        <div class="set-progress" data-kc-progress hidden>
+          <span class="set-bar set-bar--ic"><i data-kc-fill></i></span>
+          <span class="set-hint mono" data-kc-progress-text>—</span>
+          <div class="set-log mono" data-kc-log></div>
+        </div>
+        <div class="set-card__foot" data-db-kicad>
+          <a class="btn btn--ghost btn--sm" href="{{ url_for('kicad.download') }}"><svg class="icon"><use href="#i-download"/></svg> Télécharger la bibliothèque (.zip)</a>
+          <button type="button" class="btn btn--ghost btn--sm" data-db-sync>Synchroniser les blocs de conception</button>
+          <span class="set-msg" data-db-detect></span>
+          <span class="set-msg" data-db-sync-result hidden></span>
+        </div>
+      </div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Modèles de simulation</h2><a class="btn btn--ghost btn--sm set-card__act" href="{{ url_for('sim.index') }}">Ouvrir</a></div>
+        <p class="set-hint">Génère des modèles SPICE (diodes, LED, Zener, MOSFET, BJT) à partir des paramètres fournisseur et les ajoute à tes symboles (champs Sim.*), pour simuler directement dans KiCad.</p>
+      </div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Emplacement</h2></div>
+        <div class="set-field">
+          <div class="set-field__lbl"><b>Préfixe des librairies</b><span>Elles s'appellent par exemple <span class="mono">{{ kicad_prefix }}Resistors</span>.</span></div>
+          <div class="set-field__in"><input class="cfg-input mono" data-field="kicad_prefix" value="{{ kicad_prefix }}" aria-label="Préfixe">{{ saved('kicad_prefix') }}</div>
+        </div>
+        <div class="set-field">
+          <div class="set-field__lbl"><b>Dossier</b><span>Un dossier Dropbox pour partager entre deux PC, par exemple. Vide = <span class="mono">{{ default_kicad_dir }}</span>.</span></div>
+          <div class="set-field__in"><span class="set-row"><input class="cfg-input mono" data-field="kicad_dir" value="{{ kicad_dir }}" placeholder="{{ default_kicad_dir }}" aria-label="Dossier KiCad">{{ browse('kicad_dir') }}</span>{{ saved('kicad_dir') }}</div>
+        </div>
+      </div>
+    </section>
+
+    {# ═════════ Étiquettes ═════════ #}
+    <section class="set-sec" data-sec="labels" hidden>
+      <div class="set-head"><h1>Étiquettes</h1><p>Le modèle utilisé par défaut selon la taille du bac.</p></div>
+      <div class="set-card" data-label-defaults data-url="{{ url_for('labels.save_defaults') }}">
+        <div class="set-card__head"><h2>Modèles par défaut</h2><a class="btn btn--ghost btn--sm set-card__act" href="{{ url_for('labels.index') }}"><svg class="icon"><use href="#i-tag"/></svg> Bibliothèque d'étiquettes</a></div>
+        {% if label_models %}
+        {% for usage, label in label_usages.items() %}
+        <div class="set-field set-field--lbl">
+          <div class="set-field__lbl set-lblusage"><i class="set-lblusage__box u-{{ usage }}"></i><b>{{ label }}</b></div>
+          <div class="set-field__in"><span class="set-row">
+            <select class="cfg-input" data-usage="{{ usage }}" aria-label="Modèle pour {{ label }}">
+              <option value="">Automatique</option>
+              {% for mdl in label_models %}<option value="{{ mdl.id }}" {{ 'selected' if label_defaults.get(usage) == mdl.id }}>{{ mdl.name }} · {{ mdl.layout.get('w', '?') }} × {{ mdl.layout.get('h', '?') }} mm</option>{% endfor %}
+            </select>{{ saved('usage-' ~ usage) }}</span></div>
+        </div>
+        {% endfor %}
+        {% else %}<p class="set-hint">Aucun modèle pour l'instant : crée-en un dans la bibliothèque d'étiquettes.</p>{% endif %}
+      </div>
+    </section>
+
+    {# ═════════ Catégories ═════════ #}
+    <section class="set-sec" data-sec="cats" hidden data-cats data-list-url="{{ url_for('settings.categories_list') }}">
+      <div class="set-head"><h1>Catégories</h1><p>Couleurs et catégories au même endroit. Les couleurs servent aux étiquettes, au rangement et à la liste du stock.</p></div>
+      <div class="set-card set-card--flush">
+        <div class="set-catadd">
+          <input class="cfg-input" data-cat-name placeholder="Nouvelle catégorie…" aria-label="Nom de la nouvelle catégorie" autocomplete="off">
+          <select class="cfg-input" data-cat-parent aria-label="Catégorie parente">{% include 'settings/_cat_options.html' with context %}</select>
+          <button type="button" class="btn" data-cat-create><svg class="icon"><use href="#i-plus"/></svg> Créer</button>
+        </div>
+        <span class="set-msg set-pad" data-cat-msg></span>
+        <div class="set-cats" data-cat-list>{% include 'settings/_cat_rows.html' %}</div>
+        <div class="set-card__foot set-pad">
+          <span class="set-hint">Clique une pastille pour changer la couleur, double-clique un nom pour le renommer.</span>
+          <button type="button" class="btn btn--ghost btn--sm" data-cat-prune {{ 'disabled' if not empty_cats }}>Supprimer les catégories vides{% if empty_cats %} ({{ empty_cats|length }}){% endif %}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-cat-reset>Couleurs automatiques pour tout</button>
+        </div>
+      </div>
+    </section>
+
+    {# ═════════ Sauvegarde & maintenance ═════════ #}
+    <section class="set-sec" data-sec="obs" hidden data-obs data-base="{{ host_url }}">
+      <div class="set-head"><h1>Widgets OBS</h1><p>Des encadrés à incruster dans tes streams, mis à jour en direct par StockElec.</p></div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Ajouter un widget dans OBS</h2></div>
+        <div class="set-steps">
+          <div class="set-step"><span class="set-step__top"><i>1</i><b>Source</b></span><span class="set-step__st">Dans ta scène, ajoute une source « Navigateur ».</span></div>
+          <div class="set-step"><span class="set-step__top"><i>2</i><b>Adresse</b></span><span class="set-step__st">Colle l'adresse du widget, avec la largeur et la hauteur indiquées sur sa carte.</span></div>
+          <div class="set-step"><span class="set-step__top"><i>3</i><b>Placement</b></span><span class="set-step__st">Le fond est transparent : seul le cadre apparaît, et seulement quand il y a quelque chose à montrer.</span></div>
+        </div>
+        <span class="set-hint">Les adresses utilisent <span class="mono">{{ host_url }}</span>, valable si OBS tourne sur ce PC. Sur un autre PC, il faut une adresse réseau joignable depuis celui-ci. Ajoute <span class="mono" style="white-space: nowrap">?demo=1</span> à une adresse pour afficher des données d'exemple pendant que tu places le widget.</span>
+      </div>
+      {% for gkey, glabel in widget_groups %}
+      <h2 class="set-obs__group">{{ glabel }}</h2>
+      <div class="set-obs__grid">
+      {% for w in widgets if w.group == gkey %}
+      <div class="set-card set-obs" data-obs-widget="{{ w.key }}">
+        <div class="set-card__head"><h2>{{ w.title }}</h2><span class="set-pill">{{ w.size[0] }} × {{ w.size[1] }}</span></div>
+        <div class="set-obs__preview" data-obs-preview style="--w: {{ w.size[0] }}; --h: {{ w.size[1] }}">
+          <iframe src="{{ url_for('stream.widget', name=w.key, demo=1) }}" width="{{ w.size[0] }}" height="{{ w.size[1] }}" title="Aperçu : {{ w.title }}" loading="lazy" tabindex="-1"></iframe>
+        </div>
+        <span class="set-hint">{{ w.desc }}</span>
+        {% if w.project %}
+        <label class="set-obs__opt"><span>Projet</span>
+          <select class="cfg-input" data-obs-project>
+            <option value="">Automatique : l'assemblage en cours, sinon le dernier projet modifié</option>
+            {% for p in obs_projects %}<option value="{{ p['id'] }}">{{ p['name'] }}</option>{% endfor %}
+          </select></label>
+        {% endif %}
+        {% if w.key == 'multimetre' %}
+        <div class="set-obs__opt"><span>Multimètre</span>
+          <span class="set-pill" data-dmm-state style="align-self: flex-start; justify-self: start; width: max-content">vérification…</span></div>
+        <label class="set-obs__opt"><span>Port COM</span>
+          <input class="cfg-input mono" data-field="dmm_port" value="{{ dmm_port }}" placeholder="auto (câble CP210x)" spellcheck="false"></label>
+        <span class="set-msg" data-msg-for="dmm_port"></span>
+        <span class="set-hint">StockElec n'ouvre le port que lorsqu'un widget multimètre (ou cette page) le demande, et le libère 30 s après : le logiciel PeakTech reste utilisable le reste du temps. Nécessite <span class="mono">pip install pyserial</span>.</span>
+        {% endif %}
+        {% if w.param %}
+        <label class="set-obs__opt"><span>{{ w.param[1] }}</span>
+          <input class="cfg-input mono set-obs__num" type="number" min="1" max="999" value="{{ w.param[2] }}" data-obs-param="{{ w.param[0] }}" data-default="{{ w.param[2] }}"></label>
+        {% endif %}
+        <span class="set-row set-obs__url">
+          <input class="cfg-input mono" readonly data-obs-url value="{{ host_url }}{{ url_for('stream.widget', name=w.key) }}" aria-label="Adresse du widget {{ w.title }}">
+          <button type="button" class="btn btn--sm" data-obs-copy>Copier</button>
+          <a class="btn btn--ghost btn--sm" data-obs-open href="{{ url_for('stream.widget', name=w.key, demo=1) }}" target="_blank" rel="noopener">Aperçu</a>
+        </span>
+      </div>
+      {% endfor %}
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="set-sec" data-sec="backup" hidden>
+      <div class="set-head"><h1>Sauvegarde et maintenance</h1><p>Ton stock représente des heures de saisie : garde-en une copie.</p></div>
+      <div class="set-card">
+        <div class="set-card__head"><h2>Sauvegarde</h2><span class="set-pill set-pill--{{ 'ok' if backup_last or backup_auto else 'warn' }}">{{ ('dernière : ' ~ backup_last_txt) if backup_last else 'jamais faite' }}</span></div>
+        <div class="set-2col">
+          <div class="set-box">
+            <b>Télécharger une sauvegarde</b>
+            <span class="set-hint">Un .zip avec la base et les réglages, sans les clés API. « Tout » ajoute les images et les fichiers des projets.</span>
+            <span class="set-row"><a class="btn btn--sm" href="{{ url_for('settings.backup_download') }}">Base seule · {{ db_size }}</a><a class="btn btn--ghost btn--sm" href="{{ url_for('settings.backup_download', full=1) }}">Tout · {{ full_size }}</a></span>
+          </div>
+          <div class="set-box">
+            <b>Copie automatique</b>
+            <span class="set-hint">Une copie de la base chaque jour au démarrage de StockElec. Les 14 dernières sont gardées.</span>
+            <label class="set-switch"><input type="checkbox" data-field="backup_auto" {{ 'checked' if backup_auto }}><i></i><span>Activée</span></label>
+            <span class="set-row"><input class="cfg-input mono" data-field="backup_dir" value="{{ backup_dir }}" placeholder="{{ default_backup_dir }}" aria-label="Dossier des copies">{{ browse('backup_dir') }}</span>
+            {{ saved('backup_dir') }}{{ saved('backup_auto') }}
+          </div>
+        </div>
+      </div>
+      <div class="set-card set-card--danger" data-wipe>
+        <div class="set-card__head"><h2>Repartir de zéro</h2><span class="set-hint">Les réglages et les clés API sont conservés.</span></div>
+        <div class="set-wipe">
+          {% for part, name, desc in [('inventory', 'Inventaire', 'composants et mouvements'), ('projects', 'Projets', 'projets, BOM, fichiers'), ('storage', 'Rangements', 'meubles, tiroirs, cases'), ('categories', 'Catégories', 'toute la taxonomie')] %}
+          <label class="set-wipe__opt"><input type="checkbox" data-wipe-part="{{ part }}"><span><b>{{ name }}</b><small>{{ desc }}</small></span></label>
+          {% endfor %}
+        </div>
+        <div class="set-row set-wipe__go">
+          <span class="set-hint">Pour confirmer, tape <b class="mono">EFFACER</b> :</span>
+          <input class="cfg-input mono" data-wipe-confirm aria-label="Confirmation" autocomplete="off">
+          <button type="button" class="btn btn--danger" data-wipe-go disabled><svg class="icon"><use href="#i-trash"/></svg> Effacer</button>
+          <span class="set-msg" data-wipe-msg>Une copie de la base est faite juste avant, dans instance/backups.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

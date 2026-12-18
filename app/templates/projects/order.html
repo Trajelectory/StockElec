@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Commander · {{ p['name'] }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="pj-topbar">
+  <a class="backlink" href="{{ url_for('projects.detail', project_id=p['id']) }}"><svg class="icon"><use href="#i-arrow-left"/></svg> {{ p['name'] }}</a>
+</div>
+
+<div class="ord-head">
+  <div>
+    <h1 class="page-title">Liste de commande</h1>
+    <p class="pj-head__sub">Composants manquants pour fabriquer ce projet.</p>
+  </div>
+  <form method="get" class="ord-boards">
+    <label>Fabriquer
+      <input type="number" name="boards" value="{{ boards }}" min="1" class="pj-qty mono" onchange="this.form.submit()"> carte(s)</label>
+  </form>
+</div>
+
+{% if data.unlinked %}
+<div class="ord-warn"><svg class="icon"><use href="#i-alert"/></svg>
+  {{ data.unlinked }} ligne(s) de la BOM ne sont pas reliées à un composant — relie-les sur la page du projet pour les inclure ici.</div>
+{% endif %}
+
+{% if data.count %}
+<div class="ord-groups">
+  {% for key, items in data.groups.items() %}{% if items %}{% set sup = supplier.get(key) %}
+  <section class="ord-group" style="--gc: {{ sup.color if sup else 'var(--text-3)' }}">
+    <div class="ord-group__head">
+      <h2>{{ sup.name if sup else 'Sans fournisseur' }} <span class="sub">{{ items|length }} réf.</span></h2>
+      <div class="ord-group__act">
+        {% if sup %}<a class="btn btn--ghost btn--xs" href="{{ sup.site }}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-external"/></svg> Ouvrir</a>{% endif %}
+        {% if key != 'unknown' %}<button class="btn btn--ghost btn--xs" type="button" data-copy-list="ord-{{ key }}"><svg class="icon"><use href="#i-copy"/></svg> Copier réf,qté</button>{% endif %}
+      </div>
+    </div>
+    <table class="ord-table">
+      <thead><tr><th>Référence</th><th>Composant</th><th class="ta-r">À commander</th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr><td class="mono">{{ it.ref or '—' }}</td><td>{{ it.descr or '—' }}</td><td class="ta-r mono">{{ it.qty }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if key != 'unknown' %}
+    <textarea class="ord-copytext" id="ord-{{ key }}" readonly hidden>{% for it in items %}{{ it.ref }},{{ it.qty }}
+{% endfor %}</textarea>
+    {% endif %}
+  </section>
+  {% endif %}{% endfor %}
+</div>
+{% else %}
+<div class="empty"><svg class="icon icon-lg"><use href="#i-check-circle"/></svg>
+  <p>Rien à commander — tu as tout en stock pour {{ boards }} carte(s).</p>
+</div>
+{% endif %}
+{% endblock %}

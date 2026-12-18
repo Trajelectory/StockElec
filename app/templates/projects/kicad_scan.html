@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% block title %}Projets KiCad · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+{% set labels = {'new': 'Nouveau', 'mod': 'Modifié', 'ok': 'À jour', 'ign': 'Ignoré', 'err': 'Illisible'} %}
+<div class="ksc" data-kscan
+     data-roots-url="{{ url_for('kicad_scan.save_roots') }}" data-import-url="{{ url_for('kicad_scan.import_project') }}"
+     data-link-url="{{ url_for('kicad_scan.link_project') }}" data-apply-url="{{ url_for('kicad_scan.apply_changes') }}"
+     data-ignore-url="{{ url_for('kicad_scan.ignore') }}" data-cover-url="{{ url_for('kicad_scan.cover') }}" data-browse-url="{{ url_for('settings.browse') }}" data-group-url="{{ url_for('kicad_scan.create_group') }}">
+
+  <div class="pjl-head">
+    <a class="btn btn--ghost btn--sm" href="{{ url_for('projects.index') }}"><svg class="icon"><use href="#i-arrow-left"/></svg> Projets</a>
+    <h1 class="pjl-title">Projets KiCad</h1>
+    <span class="pjl-sub">{% if total %}<b class="mono">{{ total }}</b> trouvé{{ 's' if total > 1 }} sur le disque{% else %}Importe tes projets KiCad sans les ressaisir{% endif %}</span>
+    <span class="pjl-head__right">
+      <a class="btn btn--sm" href="{{ url_for('kicad_scan.page', rescan=1) }}"><svg class="icon"><use href="#i-refresh"/></svg> Scanner</a>
+    </span>
+  </div>
+
+  {# ───────── Dossiers suivis ───────── #}
+  <details class="ksc-roots" {{ 'open' if not roots }}>
+    <summary><svg class="icon"><use href="#i-file"/></svg> Dossiers scannés
+      <span class="ksc-roots__sum mono">{{ roots.splitlines()|join(' · ') if roots else 'aucun' }}</span></summary>
+    <div class="ksc-roots__body">
+      <p class="ksc-hint">Un dossier par ligne. StockElec cherche les <code>.kicad_pro</code> dans tous les sous-dossiers (sauf les sauvegardes <code>-backups</code>).</p>
+      <textarea rows="3" data-ksc-roots placeholder="C:\Users\edoua\Dropbox\Electronics\KiCad">{{ roots }}</textarea>
+      <label class="ksc-view">Aperçu de la carte
+        <select data-ksc-view>{% for v in views %}<option value="{{ v }}" {{ 'selected' if v == view }}>{{ {'top': 'vu de dessus', 'iso': 'vue 3/4 en perspective'}[v] }}</option>{% endfor %}</select>
+        <span class="ksc-why">{% if cli %}rendu 3D par <span class="mono">{{ cli }}</span>{% else %}kicad-cli introuvable : pas d'aperçu (chemin réglable dans le copilote){% endif %}</span>
+      </label>
+      <div class="ksc-actions">
+        <button class="btn btn--sm" type="button" data-ksc-save-roots><svg class="icon"><use href="#i-save"/></svg> Enregistrer et scanner</button>
+        {% if folder_dialog %}<button class="btn btn--ghost btn--sm" type="button" data-ksc-browse>Ajouter un dossier…</button>{% endif %}
+        <span class="ksc-msg" data-ksc-roots-msg></span>
+      </div>
+    </div>
+  </details>
+
+  {% if roots and total %}
+  <section class="ksc-tiles">
+    <div class="ksc-tile"><span>Détectés</span><b class="mono">{{ total }}</b></div>
+    <div class="ksc-tile ksc-tile--new"><span>Nouveaux</span><b class="mono">{{ counts.new }}</b></div>
+    <div class="ksc-tile ksc-tile--mod"><span>Modifiés</span><b class="mono">{{ counts.mod }}</b></div>
+    <div class="ksc-tile"><span>À jour</span><b class="mono">{{ counts.ok }}</b></div>
+  </section>
+
+  {# ───────── Projets multi-cartes détectés ───────── #}
+  {% for g in groups %}
+  <section class="ksc-group" data-ksc-group>
+    <div class="ksc-group__head">
+      <span class="sys-tag"><svg class="icon"><use href="#i-board"/></svg>Projet multi-cartes détecté</span>
+      <b>{{ g.label }}</b><span class="ksc-hint">{{ g['items']|length }} schémas dans le même dossier</span>
+    </div>
+    <p class="ksc-hint">Chaque sous-dossier de <span class="mono">{{ g.label }}/</span> a son projet KiCad. StockElec peut les regrouper dans un projet multi-cartes : chaque carte reste un projet à part (BOM, révision, statut), le regroupement ajoute la nomenclature du système, la fabrication groupée et le contrôle des connecteurs entre cartes.</p>
+    <label class="ksc-group__name">Nom du projet <input type="text" value="{{ g.name }}" data-ksc-group-name></label>
+    <div class="sys-tablewrap"><table class="sys-t">
+      <tr><th></th><th>Schéma</th><th>Rôle</th><th class="r">Qté / système</th><th>Révision</th><th>Lignes de BOM</th><th>Déjà dans StockElec</th></tr>
+      {% for it in g['items'] %}{% set r = it.row %}
+      <tr data-ksc-gitem data-path="{{ r.path }}">
+        <td><input type="checkbox" checked data-ksc-gon></td>
+        <td class="mono" style="font-size:12px">{{ r.folder }}/{{ r.file }}</td>
+        <td><select class="sys-sel" data-ksc-grole>{% for v, l in roles %}<option value="{{ v }}" {{ 'selected' if v == it.role }}>{{ l }}</option>{% endfor %}</select></td>
+        <td class="r"><input class="sys-inp" type="number" min="1" value="1" data-ksc-gqty></td>
+        <td class="mono">{{ r.rev or '—' }}</td>
+        <td class="mono">{{ r.cov.lines if r.cov else '—' }}</td>
+        <td style="font-size:12px">{% if r.linked %}<span class="is-ok">lié à « {{ r.linked['name'] }} »</span>{% else %}<span class="ksc-hint">sera importé</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    <div class="ksc-group__foot"><span class="ksc-hint">Les projets déjà liés gardent leur historique. Après la création, StockElec propose les liaisons entre connecteurs.</span>
+      <span class="ksc-msg" data-ksc-group-msg></span>
+      <button class="btn btn--sm" type="button" data-ksc-group-create>Créer le projet multi-cartes</button></div>
+  </section>
+  {% endfor %}
+
+  <div class="ksc-filters" data-ksc-filters>
+    <button type="button" class="pjl-chip is-on" data-f="">Tous <b>{{ total - counts.ign }}</b></button>
+    {% for s in ['new', 'mod', 'ok', 'err', 'ign'] if counts[s] %}
+    <button type="button" class="pjl-chip" data-f="{{ s }}">{{ labels[s] }}{{ 's' if counts[s] > 1 and s not in ('ign', 'err') }} <b>{{ counts[s] }}</b></button>
+    {% endfor %}
+  </div>
+
+  <div class="ksc-list">
+    {% for r in rows %}
+    <article class="ksc-row{{ ' is-open' if r.state in ('new', 'mod') and loop.index <= 3 }}" data-ksc-row data-state="{{ r.state }}" data-path="{{ r.path }}"
+             {{ 'hidden' if r.state == 'ign' }}>
+      <header class="ksc-row__head" data-ksc-toggle>
+        <span class="ksc-thumb">{% if r.pcb and cli %}<img src="{{ url_for('kicad_scan.thumb', path=r.path) }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</span>
+        <span class="ksc-pill ksc-pill--{{ r.state }}">{{ labels[r.state] }}</span>
+        <span class="ksc-row__name">
+          <b>{{ r.name }}</b>
+          <span class="ksc-row__meta">
+            <span class="mono">{{ r.file }}</span>
+            {% if r.rev %} · rev <span class="mono">{{ r.rev }}</span>{% if r.rev_src == 'nom' %} <i>(nom)</i>{% endif %}{% endif %}
+            {% if r.mtime_txt %} · modifié le {{ r.mtime_txt }}{% endif %}
+          </span>
+        </span>
+        <span class="ksc-row__cov">
+          {% if r.cov and r.cov.lines %}
+          <span class="pjl-meter"><i class="is-ok" style="width: {{ r.cov.w_ok }}%"></i><i class="is-low" style="width: {{ r.cov.w_short }}%"></i><i class="is-bad" style="width: {{ r.cov.w_new }}%"></i></span>
+          <span class="ksc-row__pct">{{ r.cov.pct }} % en stock · {{ r.cov.lines }} lignes</span>
+          {% elif r.error %}<span class="ksc-row__pct is-bad">{{ r.error }}</span>
+          {% else %}<span class="ksc-row__pct">pas de BOM</span>{% endif %}
+        </span>
+        <span class="ksc-row__link">
+          {% if r.linked %}<a href="{{ url_for('projects.detail', project_id=r.linked['id']) }}">{{ r.linked['name'] }}</a>
+          {% else %}pas encore importé{% endif %}
+        </span>
+        <svg class="icon ksc-row__chev"><use href="#i-chevron-down"/></svg>
+      </header>
+
+      <div class="ksc-row__body">
+        {% if r.state == 'new' %}
+        <div class="ksc-new">
+        {% if r.pcb and cli %}<figure class="ksc-preview"><img src="{{ url_for('kicad_scan.thumb', path=r.path) }}" alt="Aperçu 3D de la carte" loading="lazy" onerror="this.parentNode.remove()"><figcaption>deviendra la couverture du projet</figcaption></figure>{% endif %}
+        <div class="ksc-facts">
+          <div><span>Titre (cartouche)</span>{{ r.tb.title or '—' }}</div>
+          <div><span>Révision</span>{{ r.rev or '—' }}{% if r.rev_src == 'nom' %} <i>(lue dans le nom)</i>{% endif %}</div>
+          <div><span>PCB</span>{% if r.pcb %}{% if r.pcb.size %}{{ r.pcb.size[0]|string|replace('.', ',') }} × {{ r.pcb.size[1]|string|replace('.', ',') }} mm{% else %}contour absent{% endif %}{% if r.pcb.copper %} · {{ r.pcb.copper }} couche{{ 's' if r.pcb.copper > 1 }}{% endif %}{% else %}pas encore de PCB{% endif %}</div>
+          <div><span>BOM</span>{% if r.cov %}{{ r.cov.lines }} lignes · {{ r.cov.ok }} en stock / {{ r.cov.short }} pas assez / {{ r.cov.new }} inconnues{% else %}—{% endif %}</div>
+          <div><span>Dépôt</span>{{ r.git or '—' }}</div>
+          <div><span>Dossier</span><span class="mono ksc-path">{{ r.path }}</span></div>
+          {% if r.tb.comments %}<div class="ksc-facts__wide"><span>Description (commentaires du cartouche)</span>{{ r.tb.comments[:3]|join(' · ') }}</div>{% endif %}
+        </div>
+        </div>
+        <div class="ksc-form">
+          <label>Nom <input type="text" value="{{ r.name }}" data-ksc-name></label>
+          <label>Statut
+            <select data-ksc-status>
+              {% for val, lbl in statuses %}<option value="{{ val }}" {{ 'selected' if val == r.status }}>{{ lbl }}</option>{% endfor %}
+            </select>
+          </label>
+          <span class="ksc-why">proposé : {{ r.status_why }}</span>
+        </div>
+        <div class="ksc-actions">
+          <button class="btn btn--sm" type="button" data-ksc-import><svg class="icon"><use href="#i-plus"/></svg> Importer comme nouveau projet</button>
+          {% if free_projects %}
+          <select data-ksc-link-to aria-label="Projet existant">
+            {% for p in free_projects %}<option value="{{ p['id'] }}" {{ 'selected' if r.suggest and r.suggest['id'] == p['id'] }}>{{ p['name'] }}{% if p['revision'] %} ({{ p['revision'] }}){% endif %}</option>{% endfor %}
+          </select>
+          <button class="btn btn--ghost btn--sm" type="button" data-ksc-link><svg class="icon"><use href="#i-link"/></svg> Lier à ce projet</button>
+          {% endif %}
+          <button class="btn btn--ghost btn--sm" type="button" data-ksc-ignore="1">Ignorer</button>
+          {% if r.suggest %}<span class="ksc-why">Un projet « {{ r.suggest['name'] }} » existe déjà sans schéma : c'est peut-être lui.</span>{% endif %}
+        </div>
+
+        {% elif r.state == 'mod' %}
+        {% if r.note %}<p class="ksc-note">{{ r.note }}</p>{% endif %}
+        {% if r.changes %}
+        <p class="ksc-sub">Changements de BOM depuis le dernier import</p>
+        <ul class="ksc-diff">
+          {% for c in r.changes %}
+          <li class="ksc-diff--{{ {'+': 'add', '-': 'del', '~': 'chg'}[c.sign] }}"><b>{{ c.sign if c.sign != '~' else '≈' }}</b><span class="mono">{{ c.refs }}</span><span>{{ c.text }}</span></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if r.rev_changed %}<p class="ksc-note">{% if r.linked['revision'] %}Révision {{ r.linked['revision'] }} → <b>{{ r.rev }}</b> : l'ancienne BOM sera gardée en pièce jointe CSV du projet.{% else %}La révision <b>{{ r.rev }}</b> du cartouche sera reportée sur le projet.{% endif %}</p>{% endif %}
+        <div class="ksc-actions">
+          <button class="btn btn--sm" type="button" data-ksc-apply><svg class="icon"><use href="#i-check"/></svg> Reprendre la BOM du schéma</button>
+          <a class="btn btn--ghost btn--sm" href="{{ url_for('copilot.page', project_id=r.linked['id']) }}">Ouvrir le copilote</a>
+          {% if r.pcb and cli %}<button class="btn btn--ghost btn--sm" type="button" data-ksc-cover><svg class="icon"><use href="#i-image"/></svg> {{ 'Mettre à jour l\'aperçu 3D' if r.is_cover else ('Aperçu 3D en couverture' ) }}</button>{% endif %}
+          <button class="btn btn--ghost btn--sm" type="button" data-ksc-ignore="1">Ignorer</button>
+        </div>
+        <p class="ksc-why">Statut, journal, liens et notes du projet ne sont pas touchés.{% if r.auto_cover %} L'aperçu 3D est remis à jour avec la BOM.{% endif %}</p>
+
+        {% elif r.state == 'ok' %}
+        <p class="ksc-why">Rien à faire : la BOM du projet correspond au schéma.</p>
+        <div class="ksc-actions"><a class="btn btn--ghost btn--sm" href="{{ url_for('copilot.page', project_id=r.linked['id']) }}">Ouvrir le copilote</a>
+          {% if r.pcb and cli %}<button class="btn btn--ghost btn--sm" type="button" data-ksc-cover><svg class="icon"><use href="#i-image"/></svg> {{ 'Mettre à jour l\'aperçu 3D' if r.is_cover else ('Aperçu 3D en couverture' ) }}</button>{% endif %}</div>
+
+        {% elif r.state == 'err' %}
+        <p class="ksc-note">Schéma illisible : {{ r.error }}</p>
+        <div class="ksc-actions"><button class="btn btn--ghost btn--sm" type="button" data-ksc-ignore="1">Ignorer</button></div>
+
+        {% else %}
+        <div class="ksc-actions"><button class="btn btn--ghost btn--sm" type="button" data-ksc-ignore="0">Ne plus ignorer</button></div>
+        {% endif %}
+        <p class="ksc-err" data-ksc-err></p>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <div class="ksc-legend">
+    <span><i class="is-ok"></i>en stock</span><span><i class="is-low"></i>pas assez</span><span><i class="is-bad"></i>inconnu de StockElec</span>
+  </div>
+  {% elif roots %}
+  <div class="empty"><svg class="icon icon-lg"><use href="#i-board"/></svg><p>Aucun projet KiCad trouvé dans ces dossiers.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

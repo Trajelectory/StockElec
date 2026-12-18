@@ -1,0 +1,38 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res %}
+{% block tool %}
+<div class="tl-card">
+  <div class="tl-chips" data-regs aria-label="Régulateur"></div>
+  <div class="tl-fields tl-fields--4">
+    {{ field('vout', 'Tension de sortie voulue', '5', 'V') }}
+    {{ field('vref', 'Tension de référence', '1,25', 'V') }}
+    {{ field('iadj', 'Courant de la broche ADJ', '50', 'µA') }}
+    {{ field('r1', 'R1 imposée', '240', 'Ω') }}
+  </div>
+  <div class="tl-results tl-results--3">
+    {{ res('r2', 'R2 calculée') }}
+    {{ res('e24', 'R2 en E24') }}
+    {{ res('vin', 'Entrée minimale') }}
+  </div>
+  <p class="tl-muted" data-reg-note></p>
+</div>
+
+<div class="tl-split">
+  <div class="tl-card tl-card--flush">
+    <div class="tl-card__head"><b>Avec ce que tu as en stock</b><span class="tl-muted" data-stock-note>les 4 couples les plus proches</span></div>
+    <div class="tl-row tl-row--pairs tl-row--head"><span>R1</span><span>R2</span><span>Vout obtenue</span><span>Écart</span></div>
+    <div data-pairs><p class="tl-empty">Chargement du stock…</p></div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <svg viewBox="0 0 220 170" class="tl-svg" aria-hidden="true">
+      <g class="tl-svg__wire"><path d="M10 30h40M110 30h90M140 30v16M140 82v14M140 132v18H80M80 54v96M10 150h190"/><path d="M80 96h60" /></g>
+      <g class="tl-svg__part"><rect x="50" y="14" width="60" height="40"/><rect x="130" y="46" width="20" height="36"/><rect x="130" y="96" width="20" height="36"/></g>
+      <circle cx="200" cy="30" r="3.5" class="tl-svg__node"/>
+      <text x="58" y="38" data-reg-chip>LM317</text><text x="156" y="68" data-reg-top>R1</text><text x="156" y="118" data-reg-bot>R2</text>
+      <text x="4" y="22">Vin</text><text x="178" y="22" class="tl-svg__accent">Vout</text><text x="84" y="90" data-reg-pin>ADJ</text>
+    </svg>
+    <span class="tl-formula" data-reg-formula>Vout = Vref × (1 + R2 / R1) + Iadj × R2</span>
+    <span class="tl-muted" data-reg-wiring></span>
+  </div>
+</div>
+{% endblock %}

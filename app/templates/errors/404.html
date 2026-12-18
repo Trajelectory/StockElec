@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Introuvable · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="empty">
+  <svg class="icon icon-lg"><use href="#i-box"/></svg>
+  <p>Cette page n'existe pas.</p>
+  <a class="btn" href="{{ url_for('stock.index') }}">Retour au stock</a>
+</div>
+{% endblock %}

@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Copilote · {{ p['name'] }}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block main_class %}cp-main{% endblock %}
+
+{% block content %}
+<div class="cp" data-cp data-pid="{{ p['id'] }}" data-name="{{ p['name'] }}"
+     data-state-url="{{ url_for('copilot.state', project_id=p['id']) }}"
+     data-path-url="{{ url_for('copilot.set_path', project_id=p['id']) }}"
+     data-bom-url="{{ url_for('copilot.write_bom', project_id=p['id']) }}"
+     data-assoc-url="{{ url_for('copilot.associate', project_id=p['id']) }}"
+     data-assoc-search-url="{{ url_for('copilot.assoc_search', project_id=p['id']) }}"
+     data-forget-url="{{ url_for('copilot.assoc_forget', project_id=p['id']) }}"
+     data-lcsc-search-url="{{ url_for('copilot.lcsc_search', project_id=p['id']) }}"
+     data-lcsc-take-url="{{ url_for('copilot.lcsc_take', project_id=p['id']) }}"
+     data-lcsc-kicad-url="{{ url_for('copilot.lcsc_kicad', project_id=p['id']) }}"
+     data-write-url="{{ url_for('copilot.write', project_id=p['id']) }}"
+     data-notebook-url="{{ url_for('copilot.journal_to_notebook', project_id=p['id']) }}"
+     data-add-search-url="{{ url_for('copilot.add_search', project_id=p['id']) }}"
+     data-add-take-url="{{ url_for('copilot.add_take', project_id=p['id']) }}"
+     data-add-fiche-url="{{ url_for('copilot.add_fiche', project_id=p['id']) }}"
+     data-add-usual-url="{{ url_for('copilot.add_usual', project_id=p['id']) }}"
+     data-add-res-url="{{ url_for('copilot.add_resistors', project_id=p['id']) }}"
+     data-assembly-url="{{ url_for('assembly.page', project_id=p['id']) }}">
+
+  {# ───── Barre du haut ───── #}
+  <header class="cp-top">
+    <span class="cp-logo">S</span>
+    <span class="cp-top__id">
+      <a href="{{ url_for('projects.detail', project_id=p['id']) }}" title="Page du projet"><b>{{ p['name'] }}{% if p['revision'] %} · rév. {{ p['revision'] }}{% endif %}</b></a>
+      <span class="cp-hint">Copilote KiCad</span>
+    </span>
+    <span class="cp-sep"></span>
+    <span class="cp-files">
+      <span class="cp-hint cp-file"><i class="cp-dot" data-cp-dot></i><span data-cp-watch>Lecture du schéma…</span></span>
+      <span class="cp-hint cp-file" data-cp-pcb hidden><i class="cp-dot" data-cp-pcb-dot></i><span data-cp-pcb-txt></span></span>
+    </span>
+    <span class="cp-lock" data-cp-lock hidden></span>
+    <span class="cp-top__end">
+      <span class="cp-hint">Cartes</span>
+      <span class="cp-seg" data-cp-boards>
+        {% for n in [1, 5, 10, 20] %}<button type="button" data-n="{{ n }}">×{{ n }}</button>{% endfor %}
+      </span>
+      <details class="cp-menu">
+        <summary class="btn btn--ghost">⤓ Export JLCPCB</summary>
+        <div class="cp-menu__pop" data-cp-export-menu></div>
+      </details>
+      <a class="btn" data-cp-order target="stockelec-main" hidden></a>
+      <button type="button" class="btn btn--ghost cp-icon" data-cp-settings title="Réglages du copilote"><svg class="icon"><use href="#i-settings"/></svg></button>
+    </span>
+  </header>
+
+  {# ───── Réglages : schéma suivi, kicad-cli ───── #}
+  <section class="cp-setup" data-cp-setup {{ 'hidden' if path }}>
+    <b>Quel schéma suivre ?</b>
+    <span class="cp-hint">Le chemin du <span class="mono">.kicad_sch</span> racine, ou du dossier du projet KiCad. Le fichier est lu directement sur ce PC à chaque Ctrl+S : rien n'est copié. Le <span class="mono">.kicad_pcb</span> du même nom est suivi aussi.</span>
+    <div class="cp-setup__row">
+      <input class="cfg-input mono" type="text" data-cp-path value="{{ path }}" placeholder="~/kicad/mon_projet" spellcheck="false">
+      <button type="button" class="btn btn--ghost btn--sm" data-cp-browse>Parcourir…</button>
+    </div>
+    <b class="cp-setup__sub">kicad-cli <span class="cp-hint">(contrôles électriques, facultatif)</span></b>
+    <span class="cp-hint">{% if cli_found %}Trouvé : <span class="mono">{{ cli_found }}</span>. Laisse vide pour garder la détection automatique.{% else %}Pas trouvé automatiquement. Indique le chemin de <span class="mono">kicad-cli</span> (installé avec KiCad) pour activer les contrôles de découplage et d'I2C.{% endif %}</span>
+    <div class="cp-setup__row">
+      <input class="cfg-input mono" type="text" data-cp-cli value="{{ cli }}" placeholder="C:\Program Files\KiCad\10.0\bin\kicad-cli.exe" spellcheck="false">
+    </div>
+    <div class="cp-setup__row">
+      <button type="button" class="btn btn--sm" data-cp-save>Enregistrer</button>
+      {% if path %}<button type="button" class="btn btn--ghost btn--sm" data-cp-cancel>Annuler</button>{% endif %}
+      <span class="cp-hint" data-cp-setup-msg></span>
+    </div>
+  </section>
+
+  <div class="cp-body" data-cp-body {{ 'hidden' if not path }}>
+    <nav class="cp-tabs" data-cp-tabs>
+      <button type="button" data-tab="add">＋ Ajouter</button>
+      <button type="button" data-tab="sch">Mon schéma <em data-cp-tab-n="sch"></em></button>
+      <button type="button" data-tab="fab">Fabriquer <em data-cp-tab-n="fab"></em></button>
+    </nav>
+
+    {# ═════ Onglet Ajouter : trouver une pièce, l'avoir dans KiCad ═════ #}
+    <div class="cp-pane cp-add" data-cp-pane="add" hidden>
+      <div class="cp-add__main">
+        <label class="cp-need"><span>Il me faut…</span>
+          <input type="search" data-ca-q placeholder="régulateur 3,3 V 500 mA SOT-23-5, 10k 0603, C25804…" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd></label>
+        <div class="cp-chips" data-ca-chips></div>
+        <div data-ca-results></div>
+        <section class="cp-card cp-pad">
+          <span class="cp-card__line"><span class="cp-lbl">Tes habituelles</span><span class="cp-hint">dans au moins 2 projets · clic = fiche et nom KiCad</span></span>
+          <div class="cp-usual" data-ca-usual><span class="cp-hint">…</span></div>
+        </section>
+      </div>
+      <div class="cp-add__side">
+        <section class="cp-card cp-fiche" data-ca-fiche>
+          <span class="cp-hint cp-fiche__empty">Choisis une pièce : sa fiche express s'affiche ici (brochage, caractéristiques, nom du symbole KiCad).</span>
+        </section>
+        <section class="cp-card cp-pad cp-calc">
+          <span class="cp-lbl">Calculs avec tes résistances en stock</span>
+          <div class="cp-calc__box">
+            <b>Pont diviseur (feedback)</b>
+            <div class="cp-calc__in">
+              <label>V<sub>ref</sub> <input type="number" step="0.001" value="0.6" data-calc="vref"> V</label>
+              <label>V<sub>out</sub> <input type="number" step="0.01" value="3.3" data-calc="vout"> V</label>
+            </div>
+            <div class="cp-calc__out" data-calc-div></div>
+          </div>
+          <div class="cp-calc__box">
+            <b>Résistance de LED</b>
+            <div class="cp-calc__in">
+              <label>V<sub>alim</sub> <input type="number" step="0.1" value="5" data-calc="vs"> V</label>
+              <label>V<sub>f</sub> <input type="number" step="0.1" value="2" data-calc="vf"> V</label>
+              <label>I <input type="number" step="1" value="5" data-calc="ma"> mA</label>
+            </div>
+            <div class="cp-calc__out" data-calc-led></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    {# ═════ Onglet Mon schéma ═════ #}
+    <div class="cp-pane cp-pane--sch" data-cp-pane="sch">
+    <div class="cp-sum" data-cp-sum></div>
+    <p class="cp-alert" data-cp-alert hidden></p>
+
+    <div class="cp-grid">
+      {# ── Gauche : changements + journal ── #}
+      <div class="cp-col cp-col--left">
+        <div data-cp-changes></div>
+        <section class="cp-card cp-journal">
+          <div class="cp-card__head"><span class="cp-lbl">Journal du schéma</span>
+            <button type="button" class="cp-link" data-cp-notebook hidden></button></div>
+          <div class="cp-spark" data-cp-spark></div>
+          <ol class="cp-tl" data-cp-journal></ol>
+        </section>
+      </div>
+
+      {# ── Centre : nomenclature ── #}
+      <section class="cp-card cp-bom">
+        <div class="cp-card__head cp-bom__head">
+          <b>Nomenclature</b><span class="cp-hint" data-cp-bom-hint></span>
+          <label class="cp-filter"><svg class="icon"><use href="#i-search"/></svg><input type="search" data-cp-filter placeholder="filtrer…" autocomplete="off"></label>
+        </div>
+        <div class="cp-tr cp-th"><span>Réfs</span><span>Pièce</span><span>Empreinte</span><span>LCSC</span><span>Stock / besoin</span><span>Case</span><span class="cp-r">Total</span><span>État</span></div>
+        <div class="cp-bom__body" data-cp-rows></div>
+        <div class="cp-bom__foot"><button type="button" class="cp-link" data-cp-bom>Reprendre ce schéma comme nomenclature du projet</button></div>
+      </section>
+
+      {# ── Droite : contrôles, associations, export ── #}
+      <div class="cp-col cp-col--right">
+        <section class="cp-card cp-checks-card">
+          <div class="cp-card__head"><b>Avant commande</b><span data-cp-check-pills></span></div>
+          <div class="cp-checks" data-cp-checks></div>
+          <span class="cp-hint cp-netlist" data-cp-netlist></span>
+        </section>
+        <section class="cp-card cp-pad">
+          <span class="cp-card__line"><span class="cp-lbl">Associations en attente</span><span class="cp-hint" data-cp-npending></span></span>
+          <div class="cp-pending" data-cp-pending></div>
+          <span class="cp-card__line"><button type="button" class="btn btn--ghost btn--sm" data-cp-write disabled>Écrire dans le schéma</button><span class="cp-hint" data-cp-write-hint></span></span>
+        </section>
+        <section class="cp-card cp-pad" data-cp-kicad hidden>
+          <span class="cp-lbl">Librairie KiCad StockElec</span>
+          <div class="cp-kicad" data-cp-kicad-list></div>
+        </section>
+      </div>
+    </div>
+    </div>
+
+    {# ═════ Onglet Fabriquer ═════ #}
+    <div class="cp-pane cp-fab" data-cp-pane="fab" hidden>
+      <div class="cp-fab__col">
+        <section class="cp-card cp-pad">
+          <span class="cp-card__line"><b>Prêt à fabriquer ?</b><span data-cf-pills></span></span>
+          <div class="cp-fab__kpi" data-cf-kpi></div>
+          <div class="cp-spark" data-cf-spark></div>
+          <div class="cp-fab__checks" data-cf-checks></div>
+        </section>
+        <section class="cp-card cp-pad">
+          <span class="cp-card__line"><b>À commander</b><span class="cp-hint" data-cf-order-hint></span></span>
+          <div class="cp-fab__order" data-cf-order></div>
+          <span class="cp-card__line"><a class="btn" data-cf-order-btn target="stockelec-main" hidden>Commander chez LCSC</a><span class="cp-hint" data-cf-order-total></span></span>
+        </section>
+      </div>
+      <div class="cp-fab__col">
+        <section class="cp-card cp-pad" id="cp-export">
+          <span class="cp-card__line"><b>Export JLCPCB</b><a class="btn btn--sm" data-cf-zip>⤓ Tout télécharger</a></span>
+          <div class="cp-export" data-cp-export></div>
+          <span class="cp-exp is-off" data-cf-gerbers></span>
+          <span class="cp-hint cp-small">Généré depuis le schéma et le PCB, au format JLCPCB. Les rotations sont celles de KiCad : vérifie-les dans l'aperçu de JLCPCB, comme d'habitude. Les Gerbers sont faits par kicad-cli avec les réglages de tracé du PCB.</span>
+        </section>
+        <section class="cp-card cp-pad">
+          <span class="cp-card__line"><b>Assemblage</b><a class="btn btn--ghost btn--sm" href="{{ url_for('assembly.page', project_id=p['id']) }}" target="stockelec-main">Ouvrir</a></span>
+          <span class="cp-hint">Les cartes reçues : préparation du kit tiroir par tiroir, puis pose des composants dans l'ordre.</span>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  {# Fiche express ouverte depuis une ligne de la nomenclature #}
+  <aside class="cp-drawer" data-cp-drawer hidden>
+    <button type="button" class="cp-x cp-drawer__x" data-cp-drawer-close title="Fermer">×</button>
+    <div data-cp-drawer-body></div>
+  </aside>
+  <div class="cp-toast" data-cp-toast hidden></div>
+</div>
+{% endblock %}

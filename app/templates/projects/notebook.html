@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Journal · {{ p['name'] }} · {{ app_name }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendor/quill.snow.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="nb-top">
+  <a class="backlink" href="{{ url_for('projects.detail', project_id=p['id']) }}">
+    <svg class="icon"><use href="#i-arrow-left"/></svg> {{ p['name'] }}
+  </a>
+  <div class="nb-top__r">
+    <span class="nb-status" data-nb-status></span>
+    <button class="btn btn--ghost btn--sm" type="button" data-nb-save>
+      <svg class="icon"><use href="#i-check"/></svg> Enregistrer
+    </button>
+  </div>
+</div>
+
+<h1 class="nb-title">Journal — {{ p['name'] }}{% if p['revision'] %} <span class="pj-rev mono">{{ p['revision'] }}</span>{% endif %}</h1>
+
+<div class="nb-paper">
+  <div class="nb-editor" data-notebook
+       data-save-url="{{ url_for('projects.notebook_save', project_id=p['id']) }}">{{ content|safe }}</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendor/quill.js') }}"></script>
+{% endblock %}

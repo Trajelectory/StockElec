@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% set editing = source == 'edit' %}
+{% block title %}{{ 'Modifier la commande' if editing else 'Nouvelle commande' }} · {{ app_name }}{% endblock %}
+{% block main_class %}container--full{% endblock %}
+
+{% block content %}
+{% set vendor = order.get('vendor') or 'LCSC' %}
+<div class="orf" data-orf data-vendors="{{ vendors|tojson|forceescape }}" data-cart-columns="{{ cart_columns|tojson|forceescape }}" data-source="{{ source or 'manual' }}" data-api="{{ url_for('orders.api_line') }}"
+     data-new-url="{{ url_for('orders.new') }}" data-project="{{ project_id or '' }}" data-boards="{{ boards }}" data-block="{{ block.id if block else '' }}">
+  <div class="orf-head">
+    <a class="orf-back" href="{{ url_for('orders.index', id=order.get('id')) }}">← Commandes</a>
+    <h1 class="orl-title">{{ 'Modifier la commande' if editing else 'Nouvelle commande' }}</h1>
+  </div>
+
+  <div class="orf-layout">
+    <div class="orf-main">
+
+      {% if not editing %}
+      {# ───────── 1 · D'où viennent les lignes ───────── #}
+      <section class="orf-card">
+        <div class="orf-card__head"><b>1 · Qu'est-ce que tu commandes ?</b><span>Le point de départ remplit les lignes, tu ajustes ensuite.</span></div>
+        <div class="orf-sources">
+          <a class="orf-src {{ 'is-on' if source == 'csv' }}" href="{{ url_for('orders.new', source='csv', vendor=vendor) }}">
+            <span class="orf-src__ico">📄</span><b>Un fichier</b><span>Export de commande ou de panier LCSC, BOM JLCPCB, CSV Mouser / DigiKey / TME</span></a>
+          <a class="orf-src {{ 'is-on' if source == 'reorder' }}" href="{{ url_for('orders.new', source='reorder', vendor=vendor) }}">
+            <span class="orf-src__ico">🔻</span><b>Le réappro</b><span>Les composants bas ou en rupture qui ont une réf. chez ce vendeur</span></a>
+          <a class="orf-src {{ 'is-on' if source == 'project' }}" href="{{ url_for('orders.new', source='project', vendor=vendor) }}">
+            <span class="orf-src__ico">▣</span><b>Les manques d'un projet</b><span>Ce qu'il faut pour fabriquer N cartes, moins ton stock</span></a>
+          <a class="orf-src {{ 'is-on' if source in (None, 'manual') }}" href="{{ url_for('orders.new', vendor=vendor) }}">
+            <span class="orf-src__ico">✎</span><b>À la main</b><span>Une commande AliExpress, un outil… avec ou sans lignes</span></a>
+        </div>
+
+        {% if source == 'csv' %}
+        <form class="orf-csv" method="post" action="{{ url_for('orders.new_csv') }}" enctype="multipart/form-data" data-autosubmit>
+          <input type="hidden" name="vendor" value="{{ vendor }}" data-orf-csv-vendor>
+          <label class="dropzone dropzone--compact">
+            <svg class="icon"><use href="#i-upload"/></svg>
+            <span class="dropzone__main">{{ notice.file if notice and notice.file else 'Choisir un fichier CSV' }}</span>
+            <span class="dropzone__name" data-file-name>{{ notice.text if notice else 'Les réf. LCSC / Mouser / DigiKey / TME reconnues sont reliées à ton stock ; une colonne de prix unitaire est reprise si elle existe.' }}</span>
+            <input type="file" name="file" accept=".csv,text/csv" hidden data-file-input>
+          </label>
+          {% if notice and not notice.ok %}<span class="orf-warn">{{ notice.text }}</span>{% endif %}
+        </form>
+        {% elif source == 'project' %}
+        <form class="orf-proj" method="get" action="{{ url_for('orders.new') }}">
+          <input type="hidden" name="source" value="project"><input type="hidden" name="vendor" value="{{ vendor }}" data-orf-proj-vendor>
+          <label>Projet
+            <select name="project" class="cfg-input" required data-autosubmit>
+              <option value="">Choisis un projet…</option>
+              {% for p in projects %}<option value="{{ p['id'] }}" {{ 'selected' if project_id == p['id'] }}>{{ p['name'] }}{% if p['revision'] %} · {{ p['revision'] }}{% endif %}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Cartes <input type="number" name="boards" class="cfg-input mono" min="1" value="{{ boards }}"></label>
+          <button type="submit" class="btn btn--ghost btn--sm">Calculer</button>
+          <span class="orf-muted">Seules les pièces qui manquent sont ajoutées.</span>
+        </form>
+        {% elif source == 'block' and block %}
+        <p class="orf-muted">Pièces qui manquent pour câbler le bloc <a href="{{ url_for('design_blocks.index', id=block.id) }}">« {{ block.name }} »</a>, d'après son schéma. Les pièces sans réf. chez {{ vendor }} restent sans réf. : change de vendeur plus bas pour les retrouver.</p>
+        {% elif source == 'kicad' and project_id %}
+        <p class="orf-muted">Pièces qui manquent pour {{ boards }} carte{{ 's' if boards > 1 }}, d'après le schéma KiCad suivi par le copilote. Les pièces sans réf. chez {{ vendor }} restent sans réf. : change de vendeur plus bas pour les retrouver.</p>
+        {% elif source == 'reorder' %}
+        <p class="orf-muted">Quantités calculées pour remonter au double du minimum. Les composants sans réf. chez {{ vendor }} n'apparaissent pas : change de vendeur plus bas pour les voir.</p>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      <form class="orf-form" method="post" action="{{ url_for('orders.edit', order_id=order.id) if editing else url_for('orders.save') }}" data-orf-form>
+        <input type="hidden" name="lines" data-orf-lines-input>
+        <script type="application/json" data-orf-lines-data>{{ lines_json | safe }}</script>
+
+        {# ───────── 2 · Lignes ───────── #}
+        <section class="orf-card orf-card--flush">
+          <div class="orf-card__head"><b>{{ '1' if editing else '2' }} · Lignes</b><span data-orf-count></span>
+            <button type="button" class="btn btn--ghost btn--sm orf-card__act" data-orf-export><svg class="icon"><use href="#i-download"/></svg> Panier <span data-orf-vendor-name>{{ vendor }}</span> (CSV)</button>
+          </div>
+          {% if editing and received_count %}<p class="orf-muted orf-pad">{{ received_count }} ligne{{ 's' if received_count > 1 }} déjà réceptionnée{{ 's' if received_count > 1 }} ne sont pas affichées ici.</p>{% endif %}
+          <div class="orf-lines">
+            <div class="orf-line orf-line--head"><span>Composant</span><span>Réf. <span data-orf-vendor-name>{{ vendor }}</span></span><span class="ta-c">Quantité</span><span class="ta-r">P.U. €</span><span class="ta-r">Total</span><span></span></div>
+            <div data-orf-rows></div>
+            <p class="orf-empty" data-orf-empty hidden>Pas encore de ligne. Une commande sans ligne est possible (outil, colis divers) : elle sera juste suivie.</p>
+          </div>
+          <div class="orf-add">
+            <svg class="icon"><use href="#i-plus"/></svg>
+            <input type="text" data-orf-add placeholder="Ajouter : une réf. (C2040…), un MPN, ou chercher dans ton stock — Entrée" autocomplete="off" aria-label="Ajouter une ligne">
+            <div class="orf-add__pick" data-orf-pick hidden></div>
+          </div>
+        </section>
+
+        {# ───────── 3 · Infos ───────── #}
+        <section class="orf-card">
+          <div class="orf-card__head"><b>{{ '2' if editing else '3' }} · La commande</b><span>Remplis-la après avoir payé sur le site ; tout reste modifiable.</span></div>
+          <div class="orf-grid2">
+            <label class="orf-f">N° de commande
+              <input class="cfg-input mono" name="order_number" value="{{ order.get('order_number') or '' }}" placeholder="W2026…, Y5-…, 3051…" data-orf-num autocomplete="off">
+              <span class="orf-detect" data-orf-num-hint>Le vendeur est reconnu au format du n° (LCSC, JLCPCB, AliExpress, Amazon, Mouser).</span>
+            </label>
+            <label class="orf-f">N° de suivi
+              <input class="cfg-input mono" name="tracking_number" value="{{ order.get('tracking_number') or '' }}" placeholder="Facultatif, ajoutable plus tard" data-orf-track autocomplete="off">
+              <span class="orf-detect" data-orf-track-hint></span>
+            </label>
+          </div>
+          <div class="orf-f">Vendeur
+            <span class="orf-vendors" role="radiogroup" aria-label="Vendeur">
+              {% for v in vendors %}
+              <label class="orf-vchip" style="--vc: {{ v.color }}"><input type="radio" name="vendor" value="{{ v.name }}" {{ 'checked' if v.name == vendor }} data-orf-vendor><i></i>{{ v.name }}</label>
+              {% endfor %}
+            </span>
+          </div>
+          <div class="orf-grid3">
+            <label class="orf-f">Date<input class="cfg-input mono" type="date" name="ordered_at" value="{{ order.get('ordered_at') or today }}"></label>
+            <label class="orf-f">Frais de port (€)<input class="cfg-input mono" name="shipping" inputmode="decimal" value="{{ ('%.2f'|format(order.get('shipping'))|replace('.', ',')) if order.get('shipping') else '' }}" placeholder="0,00" data-orf-ship></label>
+            <label class="orf-f">Projet lié
+              <select name="project_id" class="cfg-input">
+                <option value="">—</option>
+                {% for p in projects %}<option value="{{ p['id'] }}" {{ 'selected' if order.get('project_id') == p['id'] }}>{{ p['name'] }}{% if p['revision'] %} · {{ p['revision'] }}{% endif %}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
+          <div class="orf-grid2">
+            <label class="orf-f">Lien vers la commande<input class="cfg-input" name="url" value="{{ order.get('url') or '' }}" placeholder="https://…"></label>
+            <label class="orf-f">Notes<input class="cfg-input" name="notes" value="{{ order.get('notes') or '' }}" placeholder="Code promo, regroupé avec…"></label>
+          </div>
+        </section>
+      </form>
+    </div>
+
+    {# ───────── Récap ───────── #}
+    <aside class="orf-recap">
+      <span class="orf-recap__vend"><span class="orl-vend orl-vend--big" data-orf-badge><b></b></span>
+        <span><b data-orf-vendor-name>{{ vendor }}</b><span class="mono orf-muted" data-orf-num-show>n° pas encore saisi</span></span></span>
+      <dl class="orf-sum">
+        <dt>Sous-total (<span data-orf-n>0</span> lignes)</dt><dd class="mono" data-orf-sub>0,00 €</dd>
+        <dt>Frais de port</dt><dd class="mono" data-orf-ship-show>0,00 €</dd>
+        <dt class="orf-sum__total">Total</dt><dd class="mono orf-sum__total" data-orf-total>0,00 €</dd>
+      </dl>
+      <div class="orf-after">
+        <span class="orl-lbl">À la réception</span>
+        <span data-orf-known></span>
+        <span class="orf-after__new" data-orf-new></span>
+      </div>
+      <button type="button" class="btn" data-orf-submit>{{ 'Enregistrer les modifications' if editing else 'Enregistrer la commande' }}</button>
+      <p class="orf-muted">Astuce : exporte le panier en CSV, colle-le sur le site du vendeur, paie, puis colle le n° de commande ici.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

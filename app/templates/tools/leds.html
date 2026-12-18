@@ -1,0 +1,90 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res %}
+{% from 'tools/_fiche.html' import note, sources %}
+{% import 'tools/_schema.html' as sc %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    <b class="fc-card-title">Budget de courant d'une bande</b>
+    <div class="tl-fields tl-fields--3">
+      {{ field('n', 'Nombre de LEDs', '60', '') }}
+      {{ field('imax', 'Courant par LED en blanc', '36m', 'A', '3 × 12 mA d\'après la datasheet : mesure ta bande, certaines versions tirent plus') }}
+      {{ field('lum', 'Luminosité moyenne', '30', '%', 'animations, couleurs : rarement 100 %') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('max', 'Tout en blanc', 'tl-res--accent') }}
+      {{ res('typ', 'En usage courant') }}
+      {{ res('psu', 'Alimentation conseillée') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <span class="tl-formula">I max = N × I LED + N × 0,6 mA</span>
+    <span class="tl-muted">0,6 mA, c'est ce que chaque WS2812B consomme même éteinte (datasheet). L'alimentation conseillée garde 20 % de marge sur le cas « tout en blanc » ; si ton programme limite la luminosité, tu peux viser plus bas, mais pas sous le courant typique.</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Le câblage qui marche du premier coup</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Condensateur de 500 à 1000 µF sur l\'alimentation, résistance de 300 à 500 Ω sur la donnée côté LED, masses communes. Chaque LED a son 100 nF dans la datasheet (déjà présent sur les bandes)', 450, 170, wide=True) %}
+        {{ sc.pin(20, 30) }}{{ sc.lbl(16, 18, '5 V', 'accent') }}{{ sc.pin(20, 140) }}{{ sc.lbl(16, 160, 'GND', 'small') }}
+        {{ sc.wire('M23 30H430M23 140H430') }}
+        {{ sc.node(70, 30) }}{{ sc.wire('M70 30V65M70 105V140') }}{{ sc.cap(70, 65, 90, pol=True) }}{{ sc.node(70, 140) }}{{ sc.lbl(58, 90, '1000 µF', 'small', 'end') }}
+        {{ sc.block(110, 70, 60, 40, 'Micro') }}{{ sc.wire('M140 110V140') }}{{ sc.node(140, 140) }}
+        {{ sc.wire('M170 90H190M230 90H250') }}{{ sc.res(190, 90) }}{{ sc.lbl(210, 78, '330 Ω', 'small', 'middle') }}
+        {% for x in (250, 320, 390) %}
+        <rect x="{{ x }}" y="66" width="44" height="48" rx="4" class="tl-svg__ic"/>
+        <circle cx="{{ x + 22 }}" cy="90" r="8" class="tl-svg__ok-zone"/>
+        {{ sc.wire('M' ~ (x + 22) ~ ' 30V66M' ~ (x + 22) ~ ' 114V140') }}{{ sc.node(x + 22, 30) }}{{ sc.node(x + 22, 140) }}
+        {% endfor %}
+        {{ sc.arrow(294, 90, 320, 90) }}{{ sc.arrow(364, 90, 390, 90) }}
+        {{ sc.lbl(252, 126, 'DIN', 'small') }}{{ sc.lbl(296, 126, 'DOUT', 'small') }}
+      {% endcall %}
+      {% call sc.fig('Micro en 3,3 V : un 74HCT125 (ou 74AHCT125) alimenté en 5 V voit un « 1 » dès 2 V et ressort du vrai 5 V', 420, 110) %}
+        {{ sc.block(14, 34, 92, 46, 'Micro', 'sortie 3,3 V') }}
+        {{ sc.arrow(106, 57, 156, 57) }}
+        {{ sc.block(156, 34, 110, 46, '74HCT125', 'alimenté en 5 V') }}
+        {{ sc.arrow(266, 57, 316, 57) }}
+        {{ sc.block(316, 34, 90, 46, 'DIN', 'signal 5 V') }}
+        {{ sc.lbl(131, 100, '3,3 V', 'small', 'middle') }}{{ sc.lbl(291, 100, '5 V', 'accent', 'middle') }}
+      {% endcall %}
+      {% call sc.fig('Bande longue : le courant traverse les fines pistes de cuivre et la tension baisse au bout (couleurs qui virent au jaune ou au rouge). Réinjecte le 5 V aux deux bouts, ou régulièrement', 420, 110) %}
+        <rect x="40" y="46" width="340" height="22" rx="4" class="tl-svg__ic"/>
+        {% for i in range(12) %}<circle cx="{{ 54 + i * 28 }}" cy="57" r="5" class="tl-svg__ok-zone"/>{% endfor %}
+        {{ sc.arrow(40, 20, 40, 44) }}{{ sc.arrow(380, 20, 380, 44) }}{{ sc.arrow(210, 20, 210, 44) }}
+        {{ sc.lbl(40, 14, '5 V', 'accent', 'middle') }}{{ sc.lbl(210, 14, '5 V', 'accent', 'middle') }}{{ sc.lbl(380, 14, '5 V', 'accent', 'middle') }}
+        {{ sc.lbl(210, 96, 'masse reliée aux mêmes points', 'small', 'middle') }}
+      {% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>WS2812B : l'essentiel</h2>
+    <div class="fc-table fc-table--2">
+      <div class="fc-tr"><span>Alimentation</span><span class="mono">5 V (3,5 ou 3,7 à 5,3 V selon la version de la datasheet)</span></div>
+      <div class="fc-tr"><span>Broches</span><span class="mono">1 VDD · 2 DOUT · 3 VSS · 4 DIN</span></div>
+      <div class="fc-tr"><span>« 1 » logique sur DIN</span><span>au moins 0,7 × VDD (3,5 V sous 5 V) dans l'ancienne datasheet, 2,7 V dans la nouvelle : un 3,3 V est limite</span></div>
+      <div class="fc-tr"><span>Débit</span><span class="mono">800 kbit/s, une seule ligne de donnée, LEDs en chaîne</span></div>
+      <div class="fc-tr"><span>Courant</span><span>12 mA par couleur dans la datasheet, 0,6 mA au repos</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'Le 5 V par le micro ou l\'USB') %}Soixante LEDs en blanc, c'est plus de 2 A : ni la broche 5 V d'une carte de développement ni un port USB ne suivent. Une alimentation dédiée, reliée à la masse du micro.{% endcall %}
+      {% call note('piege', 'Allumer le micro avant les LEDs') %}Avec deux alimentations, donne le courant aux LEDs avant le micro : une donnée envoyée à une LED non alimentée peut l'abîmer (conseil d'Adafruit).{% endcall %}
+      {% call note('astuce', 'Si les premières LEDs scintillent') %}C'est souvent la donnée : résistance manquante, fil de donnée long, ou niveau 3,3 V trop juste. L'adaptateur de niveau règle les deux derniers.{% endcall %}
+      {% call note('info', 'Sur une batterie Li-ion') %}Alimentées directement en 3,7 V par une cellule, les LEDs acceptent la donnée d'un micro 3,3 V sans adaptateur (Adafruit). Les couleurs sont un peu moins vives.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('Worldsemi WS2812B (ancienne datasheet) — VDD 3,5–5,3 V, VIH 0,7 × VDD, brochage, 100 nF par LED', 'https://cdn.shopify.com/s/files/1/0174/1800/files/WS2812B-LED-datasheet.pdf'),
+    ('Worldsemi WS2812B (Digi-Key) — VDD 3,7–5,3 V, VIH 2,7 V, 800 kbit/s, 12 mA par couleur, 0,6 mA au repos', 'https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8880/WS2812B.pdf'),
+    ('Adafruit NeoPixel Überguide, « Best Practices » — 500–1000 µF, 300–500 Ω côté LED, ordre de mise sous tension, adaptateur de niveau', 'https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices'),
+    ('Texas Instruments SN74HCT08 — entrées HCT : « 1 » dès 2 V sous 4,5–5,5 V', 'https://ti.com/document-viewer/SN74HCT08/datasheet/GUID-742CE90D-DD45-4527-BAB9-5CADD4BD67A3'),
+  ]) }}
+</div>
+{% endblock %}

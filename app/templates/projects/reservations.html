@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Réservations · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="pj-topbar">
+  <a class="backlink" href="{{ url_for('projects.index') }}"><svg class="icon"><use href="#i-arrow-left"/></svg> Projets</a>
+</div>
+
+<div class="pj-head">
+  <div>
+    <h1 class="page-title">Réservations de stock</h1>
+    <p class="pj-head__sub">Composants engagés par les projets marqués « réservé ». Disponible = stock − réservé.</p>
+  </div>
+</div>
+
+{% if conflicts %}
+<div class="ord-warn ord-warn--danger"><svg class="icon"><use href="#i-alert"/></svg>
+  {{ conflicts|length }} composant(s) sur-engagé(s) : le stock ne suffit pas à couvrir toutes les réservations.</div>
+{% endif %}
+
+{% if summary %}
+<div class="table-wrap panel">
+  <table class="res-table">
+    <thead><tr><th>Composant</th><th>Réf</th><th class="ta-c">Stock</th><th class="ta-c">Réservé</th><th class="ta-c">Dispo</th><th>Projets</th></tr></thead>
+    <tbody>
+      {% for r in summary %}
+      <tr class="{{ 'res-row--conflict' if r.available < 0 }}">
+        <td><a href="{{ url_for('stock.detail', component_id=r.cid) }}">{{ r.descr or '—' }}</a></td>
+        <td class="mono sub">{{ r.lcsc or '—' }}</td>
+        <td class="ta-c mono">{{ r.stock }}</td>
+        <td class="ta-c mono">{{ r.reserved }}</td>
+        <td class="ta-c mono"><span class="res-avail {{ 'res-avail--neg' if r.available < 0 else 'res-avail--ok' }}">{{ r.available }}</span></td>
+        <td class="res-projects">{% for name in r.projects %}<span class="res-proj">{{ name }}</span>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty"><svg class="icon icon-lg"><use href="#i-board"/></svg>
+  <p>Aucune réservation. Active « Réserver le stock » sur un projet pour suivre les engagements ici.</p>
+</div>
+{% endif %}
+{% endblock %}

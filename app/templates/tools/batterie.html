@@ -1,0 +1,127 @@
+{% extends 'tools/_layout.html' %}
+{% from 'tools/_macros.html' import field, res, modes %}
+{% from 'tools/_fiche.html' import formula, note, sources %}
+{% import 'tools/_schema.html' as sc %}
+{% block tool %}
+<div class="tl-split">
+  <div class="tl-card">
+    {{ modes([('prog', 'Courant de charge (TP4056)'), ('auto', 'Autonomie')]) }}
+    <div class="tl-fields tl-fields--2" data-when="prog">
+      {{ field('ich', 'Courant de charge voulu', '500m', 'A', '0,5 C à 1 C selon la datasheet de ta cellule') }}
+      {{ field('cap', 'Capacité de la cellule', '1000m', 'Ah') }}
+    </div>
+    <div class="tl-fields tl-fields--3" data-when="auto" hidden>
+      {{ field('capa', 'Capacité', '2000m', 'Ah') }}
+      {{ field('cons', 'Consommation moyenne', '50m', 'A', 'mesurée, ou moyenne veille / actif') }}
+      {{ field('use', 'Part utilisable', '80', '%', 'marge pour le froid, l\'usure et la coupure') }}
+    </div>
+    <div class="tl-results tl-results--3">
+      {{ res('main', 'RPROG', 'tl-res--accent') }}
+      {{ res('second', 'Courant obtenu') }}
+      {{ res('third', 'Dans ton stock') }}
+    </div>
+  </div>
+  <div class="tl-card tl-card--schema">
+    <span class="tl-formula" data-when="prog">I (mA) ≈ 1 200 / RPROG (kΩ)</span>
+    <span class="tl-muted" data-when="prog">D'après le tableau de la datasheet du TP4056 : 1,2 kΩ → 1 A, 2,4 kΩ → 500 mA, 12 kΩ → 100 mA. RPROG va de la broche PROG à la masse. Avec un courant plus faible que voulu, la charge est juste plus longue : on arrondit RPROG au-dessus.</span>
+    <span class="tl-formula" data-when="auto" hidden>heures ≈ capacité × part utilisable / consommation</span>
+    <span class="tl-muted" data-when="auto" hidden>L'énergie se compte avec la tension nominale (3,6 ou 3,7 V selon le fabricant). Un régulateur ou un boost ajoute ses pertes : compte la consommation mesurée côté batterie.</span>
+  </div>
+</div>
+
+<div class="fc">
+  <section class="fc-sec">
+    <h2>Les tensions à connaître</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Repères d\'une cellule Li-ion avec un TP4056 et une protection DW01A (valeurs typiques de leurs datasheets)', 400, 130, wide=True) %}
+        <rect x="30" y="56" width="75" height="18" class="tl-svg__bad-zone"/>
+        <rect x="105" y="56" width="195" height="18" class="tl-svg__ok-zone"/>
+        <rect x="300" y="56" width="45" height="18" class="tl-svg__bad-zone"/>
+        <path class="tl-svg__axis" d="M30 74H345"/>
+        {% for v, x in [('2,4', 30), ('2,8', 90), ('3,2', 150), ('3,6', 210), ('4,0', 270), ('4,4', 330)] %}<path class="tl-svg__axis" d="M{{ x }} 74v4"/>{{ sc.lbl(x, 90, v, 'small', 'middle') }}{% endfor %}
+        {{ sc.lbl(352, 90, 'V', 'small') }}
+        <path class="tl-svg__accent-line" d="M45 50V80M105 50V80M300 50V80M315 50V80"/>
+        <rect x="210" y="50" width="15" height="30" class="tl-svg__ok-zone"/>
+        {{ sc.lbl(45, 44, '2,5 coupure', 'small', 'middle') }}
+        {{ sc.lbl(105, 112, '2,9 fin de pré-charge', 'small', 'middle') }}
+        {{ sc.lbl(217, 44, '3,6–3,7 nominale', 'small', 'middle') }}
+        {{ sc.lbl(296, 112, '4,2 fin de charge', 'small', 'end') }}
+        {{ sc.lbl(318, 44, '4,3 coupure', 'small', 'middle') }}
+        {{ sc.lbl(45, 20, 'trop vide', 'warn', 'middle') }}{{ sc.lbl(330, 20, 'trop pleine', 'warn', 'middle') }}
+      {% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>La charge en trois temps</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Pré-charge à faible courant sous 2,9 V, courant constant jusqu\'à 4,2 V, puis tension constante : le courant baisse et la charge s\'arrête à 1/10 du courant réglé', 360, 170) %}
+        <path class="tl-svg__axis" d="M40 20V140H340"/>
+        <path class="tl-svg__dash" d="M70 20V140M200 20V140M320 20V140M40 26H340"/>
+        {{ sc.lbl(36, 30, '4,2 V', 'small', 'end') }}
+        {{ sc.lbl(55, 14, 'pré', 'small', 'middle') }}{{ sc.lbl(135, 14, 'courant constant', 'small', 'middle') }}{{ sc.lbl(260, 14, 'tension constante', 'small', 'middle') }}
+        <path class="tl-svg__wave" d="M40 110L70 101C110 80 160 45 200 26H320"/>
+        <path class="tl-svg__wave2" d="M40 132H70V60H200C232 102 272 126 320 132V140H336"/>
+        {{ sc.lbl(150, 56, 'courant', 'warn', 'middle') }}{{ sc.lbl(110, 98, 'tension', 'accent', 'middle') }}
+        {{ sc.lbl(316, 124, 'fin à C/10', 'small', 'end') }}{{ sc.lbl(340, 156, 'temps', 'small', 'end') }}
+      {% endcall %}
+      {% call sc.fig('TP4056 : RPROG règle le courant, TEMP à la masse si tu ne surveilles pas la température, CE au niveau haut pour charger. CHRG et STDBY tirent leur LED vers la masse', 440, 200) %}
+        {{ sc.pin(20, 50) }}{{ sc.lbl(16, 36, '5 V', 'accent') }}
+        {{ sc.wire('M23 50H160M100 50V80H160') }}{{ sc.node(60, 50) }}{{ sc.node(100, 50) }}
+        {{ sc.cap(60, 50, 90) }}{{ sc.gnd(60, 90) }}
+        {{ sc.ic(160, 30, 100, 140, 'TP4056') }}
+        {{ sc.lbl(166, 54, 'VCC', 'small') }}{{ sc.lbl(166, 84, 'CE', 'small') }}{{ sc.lbl(166, 114, 'PROG', 'small') }}{{ sc.lbl(166, 144, 'TEMP', 'small') }}
+        {{ sc.lbl(254, 54, 'BAT', 'small', 'end') }}{{ sc.lbl(254, 124, 'CHRG', 'small', 'end') }}{{ sc.lbl(254, 154, 'STDBY', 'small', 'end') }}{{ sc.lbl(210, 164, 'GND', 'small', 'middle') }}
+        {{ sc.wire('M160 110H125') }}{{ sc.res(125, 110, 90) }}{{ sc.gnd(125, 150) }}{{ sc.lbl(115, 134, 'RPROG', 'accent', 'end') }}
+        {{ sc.wire('M160 140H150') }}{{ sc.gnd(150, 140) }}
+        {{ sc.wire('M210 170v6') }}{{ sc.gnd(210, 176) }}
+        {{ sc.wire('M260 50H417') }}{{ sc.node(300, 50) }}{{ sc.cap(300, 50, 90) }}{{ sc.gnd(300, 90) }}
+        {{ sc.pin(420, 50) }}{{ sc.lbl(420, 36, 'B+', 'accent', 'middle') }}
+        {{ sc.wire('M260 120H280M360 120H390V110') }}{{ sc.diode(320, 120, 180, 'led') }}{{ sc.res(320, 120) }}{{ sc.rail(390, 110, '5 V') }}
+        {{ sc.wire('M260 150H280M360 150H415V140') }}{{ sc.diode(320, 150, 180, 'led') }}{{ sc.res(320, 150) }}{{ sc.rail(415, 140, '5 V') }}
+        {{ sc.lbl(300, 108, 'en charge', 'small', 'middle') }}{{ sc.lbl(300, 172, 'chargée', 'small', 'middle') }}
+      {% endcall %}
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Chargeur, protection, régulation : qui fait quoi</h2>
+    <div class="fc-figs">
+      {% call sc.fig('Le chargeur remplit la cellule ; la protection coupe en cas de surcharge, de décharge profonde ou de court-circuit ; le régulateur fournit une tension stable au montage', 460, 150, wide=True) %}
+        {{ sc.block(14, 26, 70, 44, 'USB', '5 V') }}
+        {{ sc.arrow(84, 48, 116, 48) }}
+        {{ sc.block(116, 26, 96, 44, 'TP4056', 'charge') }}
+        {{ sc.arrow(212, 48, 244, 48) }}
+        {{ sc.block(244, 26, 110, 44, 'DW01A + 8205A', 'protection') }}
+        {{ sc.arrow(354, 48, 386, 48) }}
+        {{ sc.block(386, 26, 62, 44, 'Cellule', 'Li-ion') }}
+        {{ sc.arrow(299, 70, 299, 98) }}
+        {{ sc.block(244, 98, 110, 40, 'Régulateur', 'LDO ou boost') }}
+        {{ sc.arrow(244, 118, 212, 118) }}
+        {{ sc.block(116, 98, 96, 40, 'Montage') }}
+      {% endcall %}
+    </div>
+    <div class="fc-table fc-table--2">
+      <div class="fc-tr"><span>TP4056 · charge</span><span>4,2 V à ±1 %, courant réglé par RPROG jusqu'à 1 A, fin de charge à 1/10 du courant, entrée 4 à 6,5 V, réduit son courant au-delà de 135 °C de jonction</span></div>
+      <div class="fc-tr"><span>DW01A · protection</span><span>coupe la charge à 4,3 V (reprise à 4,1 V), la décharge à 2,5 V (reprise à 2,9 V), et sur surintensité ou court-circuit, en pilotant un double MOSFET (8205A) dans le fil négatif</span></div>
+      <div class="fc-tr"><span>Régulateur</span><span>la cellule varie de 4,2 à environ 3 V : un LDO 3,3 V à faible chute, ou un boost pour du 5 V</span></div>
+    </div>
+  </section>
+
+  <section class="fc-sec">
+    <h2>Les pièges</h2>
+    <div class="fc-notes">
+      {% call note('piege', 'Le TP4056 chauffe') %}C'est un chargeur linéaire : il dissipe (Vin − Vbatterie) × I. Avec 5 V, une cellule à 3 V et 1 A, ça fait 2 W dans un petit boîtier. Prévois du cuivre sous la puce, ou baisse le courant.{% endcall %}
+      {% call note('piege', 'Pas de charge par le froid') %}La plupart des cellules interdisent la charge sous 0 °C : regarde la plage de température de charge dans la datasheet de la tienne. La broche TEMP du TP4056 sert à surveiller une thermistance de la batterie.{% endcall %}
+      {% call note('piege', 'Une cellule sans protection') %}Beaucoup de cellules nues n'ont aucune protection intégrée. Sans DW01A (ou équivalent), un court-circuit ou une décharge complète l'abîme, voire la rend dangereuse.{% endcall %}
+      {% call note('astuce', 'Charger en utilisant le montage') %}Si le montage tourne pendant la charge, le courant qu'il prend fausse la détection de fin de charge. Un circuit de gestion de chemin d'alimentation (« power path », comme le MCP73871) alimente le montage directement depuis l'USB.{% endcall %}
+    </div>
+  </section>
+
+  {{ sources([
+    ('TP4056 datasheet — tableau RPROG / courant, 4,2 V ±1 %, fin à C/10, pré-charge 2,9 V, entrée 4–6,5 V, 135 °C, TEMP à la masse, CHRG / STDBY', 'https://wiki.adom.inc/blob/component/tp4056/docs/tp4056-datasheet.pdf'),
+    ('DW01A datasheet (Digi-Key) — seuils 4,3 / 4,1 V, 2,5 / 2,9 V, surintensité 0,15 V, brochage', 'https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/7833/DW01A%20SOT-23-6.PDF'),
+    ('Tension nominale, charge par le froid : selon la datasheet de chaque cellule', ''),
+  ]) }}
+</div>
+{% endblock %}
